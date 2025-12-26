@@ -13,22 +13,22 @@ class GlobalModel():
         self.model.load_state_dict(torch.load("model.pth", map_location=torch.device('cpu')))
         self.model.eval()
 
-        torch.save(self.model, "global_model.pth")
+        # torch.save(self.model, "global_model.pth")
 
-        # Pisahkan backbone (tanpa classifier)
-        print(self.model.avgpool)
-        self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
-        scripted_backbone = torch.jit.script(self.backbone)
-        scripted_backbone._save_for_lite_interpreter("backbone.ptl")
+        # # Pisahkan backbone (tanpa classifier)
+        # print(self.model.avgpool)
+        # self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
+        # scripted_backbone = torch.jit.script(self.backbone)
+        # scripted_backbone._save_for_lite_interpreter("backbone.ptl")
 
-        # Simpan classifier param
-        state = self.model.state_dict()
-        weights = state["classifier.1.weight"].tolist()  # [6, 1280]
-        bias = state["classifier.1.bias"].tolist()       # [6]
-        with open("classifier_params.json", "w") as f:
-            json.dump({"weight": weights, "bias": bias}, f)
+        # # Simpan classifier param
+        # state = self.model.state_dict()
+        # weights = state["classifier.1.weight"].tolist()  # [6, 1280]
+        # bias = state["classifier.1.bias"].tolist()       # [6]
+        # with open("classifier_params.json", "w") as f:
+        #     json.dump({"weight": weights, "bias": bias}, f)
 
-        print("✅ Exported: backbone.ptl + classifier_params.json")
+        # print("✅ Exported: backbone.ptl + classifier_params.json")
 
         self.transform = transforms.Compose([
             transforms.Resize((224, 224)),   # ukuran sesuai model
