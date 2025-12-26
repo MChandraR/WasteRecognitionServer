@@ -1,13 +1,12 @@
 from app.core.container import container   
 from app.models.LoginRequestModel import LoginRequestModel
 from fastapi import HTTPException
+from app.core.security import hash_password, verify_password
 
 class UserController:
-    def __init__(self):
-        self.user_data_service = container.user_data
-
-    async def get_users(self):
-        users_cursor = self.user_data_service.fetchAllUsers()
+ 
+    async def get_all_users(self):
+        users_cursor = container.user_data.fetchAllUsers()
         users = []
 
         for user in users_cursor:
@@ -17,7 +16,20 @@ class UserController:
         return users
     
     async def login(data: LoginRequestModel):
-        if data.username == "admin" and data.password == "password":
-            return {"status": "success", "message": "Login successful"}
-
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        userData = container.user_data.fetchUserByUsername(data.username)
+        if userData :
+            if verify_password(data.password, userData["password"]):
+                return {"message": "Login successful"}
+            else:
+                raise HTTPException(status_code=401, detail="Invalid credentials")
+        else:
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+    async def register(data: LoginRequestModel):
+        existingUser = container.user_data.fetchUserByUsername(data.username)
+        if existingUser:
+            raise HTTPException(status_code=400, detail="Username already exists")
+        
+        hashedPassword = hash_password(data.password)
+        container.user_data.createUser(data.username, hashedPassword)
+        return {"message": "User registered successfully"}
