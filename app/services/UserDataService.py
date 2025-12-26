@@ -11,3 +11,10 @@ class UserDataService():
     
     def fetchUserByUsername(self, username: str):
         return self.database.get_db()[self.collectionName].find_one({"username": username})
+    
+    def createUser(self, username: str, password: str):
+        user = {
+            "username": username,
+            "password": password
+        }
+        self.database.get_db()[self.collectionName].insert_one(user)
