@@ -5,6 +5,7 @@ from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Request
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
+import json
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -22,7 +23,7 @@ class GlobalModelController:
     @staticmethod
     async def getCurrentWeightForClient():
         with open("model/classifier_params.json", "r") as f:
-            data = f.read()
+            data = json.load(f)
         return data
     
     async def get_list_weight(globalModelService :  GlobalModelService):

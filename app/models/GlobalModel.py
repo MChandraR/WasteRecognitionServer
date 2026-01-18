@@ -9,13 +9,17 @@ from torch.utils.mobile_optimizer import optimize_for_mobile
 
 class GlobalModel():
     def __init__(self):
-        self.model = models.efficientnet_b0(pretrained=True)
-        self.num_ftrs = self.model.classifier[1].in_features
-        self.model.classifier[1] = nn.Linear(self.num_ftrs, 6)  # mis
-        self.model.load_state_dict(torch.load("model/model.pth", map_location=torch.device('cpu')))
+        # self.model = models.efficientnet_b0(pretrained=True)
+        # self.num_ftrs = self.model.classifier[1].in_features
+        # self.model.classifier[1] = nn.Linear(self.num_ftrs, 6)  # mis
+        # self.model.load_state_dict(torch.load("model/default/model.pth", map_location=torch.device('cpu')))
+        self.model = torch.load("model/model.pth", map_location=torch.device('cpu'), weights_only=False)
         self.model.eval()
 
-        #torch.save(self.model, "global_model.pth")
+        # torch.save(self.model, "model/model.pth")
+        # self.saveModelForMobileInterpreter()
+        # self.saveClassifierParams()
+
 
         # # Pisahkan backbone (tanpa classifier)
         # print(self.model.avgpool)
@@ -67,19 +71,26 @@ class GlobalModel():
 
         torch.save(self.model, f'model/model.pth')
 
+        
+        self.saveModelForMobileInterpreter()
+        self.saveClassifierParams()
+
+        return True
+    
+    def saveModelForMobileInterpreter(self):
         mobile_model = torch.jit.script(torch.load(f'model/model.pth', map_location=torch.device('cpu'), weights_only=False))
         optimized_mobile_model = optimize_for_mobile(mobile_model)
         
         optimized_mobile_model._save_for_lite_interpreter(f'model/global_model.ptl')
+
+    def saveClassifierParams(self):
         mobile_state_dict = self.model.state_dict()
 
         mobile_weights = mobile_state_dict["classifier.1.weight"].tolist()
         mobile_bias = mobile_state_dict["classifier.1.bias"].tolist()
         
         with open("model/classifier_params.json", "w") as f:
-            json.dump({"weight": mobile_weights, "bias": mobile_bias}, f)
-
-        return True
+            json.dump({"weights": mobile_weights, "bias": mobile_bias}, f)
 
     def predict(self, img_t):
         # Load gambar

@@ -26,9 +26,9 @@ async def register(data: LoginRequestModel, service: UserService = Depends(getUs
     return await UserController.register(data, service)
 
 #Route for global model
-@router.get("/model/weight")
-async def get_weight(model = Depends(getGlobalModelService)):
-    return await GlobalModelController.getLatestWeight(globaModelService = model)
+# @router.get("/model/weight")
+# async def get_weight(model = Depends(getGlobalModelService)):
+#     return await GlobalModelController.getLatestWeight(globaModelService = model)
 
 @router.get("/model/info")
 async def get_model_info(model = Depends(getGlobalModel)):
@@ -41,9 +41,9 @@ async def get_model_info(model = Depends(getGlobalModel)):
 async def get_sessions(service: SessionService = Depends(getSessionService)):
     return await SessionController.getAllSession(service)
 
-@router.get("/model/weights")
+@router.get("/model/weight")
 async def get_current_weight(globalModelService : GlobalModelService = Depends(getGlobalModelService)):
-    return await GlobalModelController.getLatestWeight(globaModelService= globalModelService)
+    return await GlobalModelController.getCurrentWeightForClient()
 
 @router.post("/model/weight")
 async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService)):

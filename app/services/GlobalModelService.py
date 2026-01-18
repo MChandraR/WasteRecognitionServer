@@ -54,6 +54,7 @@ class GlobalModelService:
 
         client_state_dict_list = convertWeightsToTensor(mapped_weightList)
         new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
+        await self.globalWeightRepository.deleteAll()
 
         return {
             "result": "Global model updated successfully" if new_global_state_dict else "Failed to update global model"
