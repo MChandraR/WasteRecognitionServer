@@ -1,10 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import router
-from app.core.container import init_container
 from contextlib import asynccontextmanager
 import logging
-
+from app.services.MongoDBServices import MongoDBService
+from app.api.error import setupErroorHandlers
+from app.models.GlobalModel import GlobalModel   
 
 app = FastAPI(title="Federated Learning Server")
 
@@ -23,7 +24,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application starting up: initializing resources (e.g., database connections)...")
-    init_container()
+    mongo_service = MongoDBService() 
+    global_model = GlobalModel()
+    # Pastikan di dalam MongoDBService ada logic untuk connect ke DB
+    
+    # SIMPAN KE STATE
+    app.state.mongo_service = mongo_service 
+    app.state.global_model = global_model
+    
+    print("MongoDB Connected!")
     
     yield  
     
@@ -32,4 +41,4 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 app.include_router(router)
-
+setupErroorHandlers(app)

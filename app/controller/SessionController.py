@@ -1,5 +1,6 @@
-from app.core.container import container
+from app.services.SessionService import SessionService
 
 class SessionController:
-    def getAllSession():
-        return container.sessionService.fetchAllSessions()
+    @staticmethod
+    async def getAllSession(sessionService: SessionService):
+        return await sessionService.fetchAllSessions()  
