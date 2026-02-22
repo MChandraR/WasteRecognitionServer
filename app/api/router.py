@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.controller.UserController import UserController
 from app.controller.GlobalModelController import GlobalModelController
+from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.controller.SessionController import SessionController
 from app.models.GlobalModel import GlobalModel
 from app.services.UserService import UserService
@@ -10,7 +11,7 @@ from app.models.WeightUpdateModel import WeightUpdateModel
 from app.core.dependencies import getGlobalModelService
 from app.services.GlobalModelService import GlobalModelService
 from fastapi import Depends
-from app.core.dependencies import getUserService , getSessionService, getGlobalModel
+from app.core.dependencies import getUserService , getSessionService, getGlobalModel, getGlobalModelInfoService
 
 router = APIRouter()
 
@@ -25,14 +26,9 @@ async def login(data: LoginRequestModel, service: UserService = Depends(getUserS
 async def register(data: LoginRequestModel, service: UserService = Depends(getUserService)):
     return await UserController.register(data, service)
 
-#Route for global model
-# @router.get("/model/weight")
-# async def get_weight(model = Depends(getGlobalModelService)):
-#     return await GlobalModelController.getLatestWeight(globaModelService = model)
-
 @router.get("/model/info")
-async def get_model_info(model = Depends(getGlobalModel)):
-    return await GlobalModelController.getModelInfo(model=model)
+async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService)):
+    return await GlobalModelInfoController.getModelInfo(globalModelInfoService=globalModelInfoService)
 
 #router.post("/update_param")(GlobalModelController.update_param)
 

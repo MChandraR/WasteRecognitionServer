@@ -45,3 +45,8 @@ def decode_weights_2d(b64_string: str, rows: int, cols: int) -> list[list[float]
     
     # 5. Ubah ke List Python standar (agar serializable ke JSON/Database)
     return reshaped_array.tolist()
+
+def pydantic_dict(obj):
+    obj["id"] = str(obj["_id"])
+    del obj["_id"]
+    return obj

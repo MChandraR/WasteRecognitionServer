@@ -2,8 +2,10 @@ from fastapi import Request
 from app.services.MongoDBServices import MongoDBService
 from app.repositories.UserRepository import UserRepository
 from app.repositories.SessionRepository import SessionRepository
+from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
 from app.services.UserService import UserService
 from app.services.SessionService import SessionService
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.services.GlobalModelService import GlobalModelService
 
@@ -28,3 +30,8 @@ def getGlobalModelService(request : Request):
     mongo_service = getMongoDBService(request)
     globalWeightRepository = GlobalWeightsRepository(mongo_service)  # Placeholder for GlobalWeightRepository(mongo_service)
     return GlobalModelService(globalWeightRepository= globalWeightRepository)
+
+def getGlobalModelInfoService(request : Request):
+    mongo_service = getMongoDBService(request)
+    globalModelInfoRepository = GlobalModelInfoRepository(mongo_service) 
+    return GlobalModelInfoService(globalModelInfoRepository= globalModelInfoRepository)
