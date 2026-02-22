@@ -1,23 +1,26 @@
-from app.core.container import container   
 from app.models.LoginRequestModel import LoginRequestModel
-from fastapi import HTTPException
+from app.services.UserService import UserService
+from app.models.api_response.ResponseBody import ResponseBody
+from app.models.api_response.LoginResponseModel import LoginResponseModel
 
 class UserController:
-    def __init__(self):
-        self.user_data_service = container.user_data
+    @staticmethod
+    async def get_all_users(userService: UserService):
+        return await userService.getAllUser()
 
-    async def get_users(self):
-        users_cursor = self.user_data_service.fetchAllUsers()
-        users = []
+    @staticmethod
+    async def login(data: LoginRequestModel, userService: UserService, sessionService: UserService)-> ResponseBody[LoginResponseModel]:
+        user_data = await userService.login(data.username, data.password, sessionService)
+        return ResponseBody[LoginResponseModel](
+            status=200,
+            message="Login successful",
+            data=LoginResponseModel(
+                userId=str(user_data["_id"]),
+                authToken=user_data["token"]
+            )
+        )
 
-        for user in users_cursor:
-            user["_id"] = str(user["_id"])
-            users.append(user)
-
-        return users
-    
-    async def login(data: LoginRequestModel):
-        if data.username == "admin" and data.password == "password":
-            return {"status": "success", "message": "Login successful"}
-
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    @staticmethod
+    async def register(data: LoginRequestModel, userService: UserService):
+        await userService.register(data.username, data.password)
+        return {"message": "User registered successfully"}

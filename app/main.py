@@ -1,13 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List
 from app.api.router import router
-from app.core.container import init_container
-import io, base64, torch
-
-from GlobalModel import GlobalModel
-
+from contextlib import asynccontextmanager
+import logging
+from app.services.MongoDBServices import MongoDBService
+from app.api.error import setupErroorHandlers
+from app.models.GlobalModel import GlobalModel   
 
 app = FastAPI(title="Federated Learning Server")
 
@@ -19,42 +17,28 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-global_model = GlobalModel()
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Application starting up: initializing resources (e.g., database connections)...")
+    mongo_service = MongoDBService() 
+    global_model = GlobalModel()
+    # Pastikan di dalam MongoDBService ada logic untuk connect ke DB
+    
+    # SIMPAN KE STATE
+    app.state.mongo_service = mongo_service 
+    app.state.global_model = global_model
+    
+    print("MongoDB Connected!")
+    
+    yield  
+    
+    logger.info("Application shutting down: cleaning up resources (e.g., closing database connections)...")
 
-class WeightUpdate(BaseModel):
-    weights: str
-
-
-
-
-@app.get("/get_weight")
-async def get_weight():
-    buffer = io.BytesIO()
-    torch.save(global_model.model.state_dict(), buffer)
-    buffer.seek(0)
-
-    base64_weights = base64.b64encode(buffer.read()).decode("utf-8")
-    return {"weights": base64_weights}
-
-
-
-
-@app.post("/update_param")
-async def update_param(data: WeightUpdate):
-    buffer = io.BytesIO(base64.b64decode(data.weights))
-    client_state = torch.load(buffer, map_location="cpu")
-
-    global_model.load_state_dict(client_state)
-
-    print("Received new weights from client!")
-
-    return {"result": "Weights updated successfully"}
-
-@app.on_event("startup")
-async def startup_event():
-    init_container()
+app = FastAPI(lifespan=lifespan)
 
 app.include_router(router)
-
+setupErroorHandlers(app)
