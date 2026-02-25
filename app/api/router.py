@@ -10,6 +10,7 @@ from app.models.LoginRequestModel import LoginRequestModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from app.core.dependencies import getGlobalModelService
 from app.services.GlobalModelService import GlobalModelService
+from app.models.api_request.ModelInfoRequestModel import ModelInfoRequestModel
 from fastapi import Depends
 from app.core.dependencies import getUserService , getSessionService, getGlobalModel, getGlobalModelInfoService
 
@@ -27,8 +28,8 @@ async def register(data: LoginRequestModel, service: UserService = Depends(getUs
     return await UserController.register(data, service)
 
 @router.get("/model/info")
-async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService)):
-    return await GlobalModelInfoController.getModelInfo(globalModelInfoService=globalModelInfoService)
+async def get_model_info(request: ModelInfoRequestModel, globalModelInfoService = Depends(getGlobalModelInfoService)):
+    return await GlobalModelInfoController.getModelInfo(request_data=request, globalModelInfoService=globalModelInfoService)
 
 #router.post("/update_param")(GlobalModelController.update_param)
 
