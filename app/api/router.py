@@ -30,8 +30,9 @@ async def register(data: LoginRequestModel, service: UserService = Depends(getUs
     return await UserController.register(data, service)
 
 @router.get("/model/info")
-async def get_model_info(request: ModelInfoRequestModel, globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):
-    return await GlobalModelInfoController.getModelInfo(auth=auth,request_data=request, globalModelInfoService=globalModelInfoService)
+async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):
+    print(auth)
+    return await GlobalModelInfoController.getModelInfo(auth=auth,globalModelInfoService=globalModelInfoService)
 
 #router.post("/update_param")(GlobalModelController.update_param)
 

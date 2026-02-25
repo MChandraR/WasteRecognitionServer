@@ -5,6 +5,6 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 class GlobalModelInfoController:
     @staticmethod
-    async def getModelInfo(auth : HTTPAuthorizationCredentials ,request_data: ModelInfoRequestModel, globalModelInfoService : GlobalModelInfoService):
+    async def getModelInfo(auth : HTTPAuthorizationCredentials ,globalModelInfoService : GlobalModelInfoService):
         verify_jwt_access_token(auth)
         return await globalModelInfoService.getModelInfo()
