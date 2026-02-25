@@ -2,7 +2,8 @@ from datetime import datetime, timedelta
 from typing import Optional
 from jose import jwt
 import os
-from app.helper.AuthError import InvalidTokenError
+from app.helper.AuthError import InvalidTokenError, NoTokenProvidedError
+from fastapi.security import HTTPAuthorizationCredentials
 
 def create_jwt_access_token(data: dict, expires_delta: Optional[timedelta] = timedelta(hours=3)):
     to_encode = data.copy()
@@ -13,9 +14,11 @@ def create_jwt_access_token(data: dict, expires_delta: Optional[timedelta] = tim
         "expires_at": expire.timestamp()
     }
 
-def verify_jwt_access_token(token: str):
+def verify_jwt_access_token(auth: Optional[HTTPAuthorizationCredentials]):
+    if auth is None or auth.credentials is None:
+        raise NoTokenProvidedError("Missing authentication token")
     try:
-        payload = jwt.decode(token, os.getenv("SECRET_KEY"), algorithms=[os.getenv("ALGORITHM")])
+        payload = jwt.decode(auth.credentials, os.getenv("SECRET_KEY"), algorithms=[os.getenv("ALGORITHM")])
         return payload
     except jwt.JWTError:
         raise InvalidTokenError("Invalid jwt token")
