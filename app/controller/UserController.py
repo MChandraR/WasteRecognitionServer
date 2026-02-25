@@ -15,8 +15,9 @@ class UserController:
             status=200,
             message="Login successful",
             data=LoginResponseModel(
-                userId=str(user_data["_id"]),
-                authToken=user_data["token"]
+                userId=str(user_data["id"]),
+                authToken=user_data["token"],
+                expiresAt=user_data["expiresAt"]
             )
         )
 
