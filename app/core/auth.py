@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from jose import jwt
 import os
-from app.helper.UserError import InvalidCredentialsError
+from app.helper.AuthError import InvalidTokenError
 
 def create_jwt_access_token(data: dict, expires_delta: Optional[timedelta] = timedelta(hours=3)):
     to_encode = data.copy()
@@ -18,4 +18,4 @@ def verify_jwt_access_token(token: str):
         payload = jwt.decode(token, os.getenv("SECRET_KEY"), algorithms=[os.getenv("ALGORITHM")])
         return payload
     except jwt.JWTError:
-        raise InvalidCredentialsError("Invalid jwt token")
+        raise InvalidTokenError("Invalid jwt token")
