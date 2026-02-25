@@ -12,9 +12,11 @@ from app.core.dependencies import getGlobalModelService
 from app.services.GlobalModelService import GlobalModelService
 from app.models.api_request.ModelInfoRequestModel import ModelInfoRequestModel
 from fastapi import Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.core.dependencies import getUserService , getSessionService, getGlobalModel, getGlobalModelInfoService
 
 router = APIRouter()
+security = HTTPBearer(auto_error=False)
 
 #Route for user data
 @router.get("/users")
@@ -28,8 +30,8 @@ async def register(data: LoginRequestModel, service: UserService = Depends(getUs
     return await UserController.register(data, service)
 
 @router.get("/model/info")
-async def get_model_info(request: ModelInfoRequestModel, globalModelInfoService = Depends(getGlobalModelInfoService)):
-    return await GlobalModelInfoController.getModelInfo(request_data=request, globalModelInfoService=globalModelInfoService)
+async def get_model_info(request: ModelInfoRequestModel, globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):
+    return await GlobalModelInfoController.getModelInfo(auth=auth,request_data=request, globalModelInfoService=globalModelInfoService)
 
 #router.post("/update_param")(GlobalModelController.update_param)
 
