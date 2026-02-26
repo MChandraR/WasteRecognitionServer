@@ -6,6 +6,8 @@ from fastapi import Request
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
 import json
+from app.core.auth import verify_jwt_access_token
+from fastapi.security import HTTPAuthorizationCredentials
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -20,8 +22,10 @@ class GlobalModelController:
     async def getLatestWeight(globaModelService : GlobalModelService):
         return  await globaModelService.getLatestWeight()
 
+    #Fungsi for donwload classifier weights and bias
     @staticmethod
-    async def getCurrentWeightForClient():
+    async def getCurrentWeightForClient(auth : HTTPAuthorizationCredentials = None):
+        verify_jwt_access_token(auth)
         with open("model/classifier_params.json", "r") as f:
             data = json.load(f)
         return data
@@ -42,18 +46,9 @@ class GlobalModelController:
 
         return  {"result": "Weights updated successfully"}
     
-    async def getModelInfo(model: getGlobalModel):
-        num_params = sum(p.numel() for p in model.model.parameters())
-        return {
-            "model_name": "EfficientNet-B0",
-            "num_parameters": num_params,
-            "input_size": (224, 224),
-            "num_classes": 6,
-            "last_updated": "20 Dec 2025"
-        }
-    
     @staticmethod
-    async def donwloadGlobalModel(modelType : str = "global"):
+    async def donwloadGlobalModel(modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
+        verify_jwt_access_token(auth)  # Pastikan untuk memverifikasi token sebelum mengizinkan download
         file_path = "model/global_model.ptl" if modelType == "global" else "model/backbone.ptl"
     
         if not os.path.exists(file_path):

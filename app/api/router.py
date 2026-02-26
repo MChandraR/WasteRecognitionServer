@@ -41,9 +41,15 @@ async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoServ
 async def get_sessions(service: SessionService = Depends(getSessionService)):
     return await SessionController.getAllSession(service)
 
+
+#Route for efficientnet backbone download
+@router.get("/model/download")
+async def download_global_model(model : str = "global", auth : HTTPAuthorizationCredentials = Depends(security)):
+    return await GlobalModelController.donwloadGlobalModel(modelType=model, auth=auth)
+#Route for global model weight (classifier) download
 @router.get("/model/weight")
-async def get_current_weight(globalModelService : GlobalModelService = Depends(getGlobalModelService)):
-    return await GlobalModelController.getCurrentWeightForClient()
+async def get_current_weight(auth : HTTPAuthorizationCredentials = Depends(security)):
+    return await GlobalModelController.getCurrentWeightForClient(auth=auth)
 
 @router.post("/model/weight")
 async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService)):
@@ -53,9 +59,7 @@ async def update_param(data : WeightUpdateModel, globalModelService : GlobalMode
 async def get_weights(globalModelService = Depends(getGlobalModelService)):
     return await GlobalModelController.get_list_weight(globalModelService= globalModelService)
 
-@router.get("/model/download")
-async def download_global_model(model : str = "global"):
-    return await GlobalModelController.donwloadGlobalModel(modelType=model)
+
 
 @router.get("/model/update")
 async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), globalModel : GlobalModel = Depends(getGlobalModel) ):
