@@ -1,5 +1,5 @@
 from pydantic import BaseModel
 
 class LoginRequestModel(BaseModel):
-    username: str
-    password: str
+    username : str
+    password : str

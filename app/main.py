@@ -6,6 +6,8 @@ import logging
 from app.services.MongoDBServices import MongoDBService
 from app.api.error import setupErroorHandlers
 from app.models.GlobalModel import GlobalModel   
+from dotenv import load_dotenv
+import os
 
 app = FastAPI(title="Federated Learning Server")
 
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
     logger.info("Application starting up: initializing resources (e.g., database connections)...")
     mongo_service = MongoDBService() 
     global_model = GlobalModel()
+    load_dotenv()  # Load environment variables from .env file
     # Pastikan di dalam MongoDBService ada logic untuk connect ke DB
     
     # SIMPAN KE STATE

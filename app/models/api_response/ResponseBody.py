@@ -1,9 +1,9 @@
 from pydantic import BaseModel
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Optional
 
 T = TypeVar('T')
 
 class ResponseBody(BaseModel, Generic[T]):
     status : int
     message : str
-    data : T
+    data : Optional[T]
