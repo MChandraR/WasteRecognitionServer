@@ -5,6 +5,8 @@ from fastapi import Depends
 from app.core.dependencies import  getSessionService
 from app.api.route.GlobalModelRoute import GlobalModelRoute
 from app.api.route.AuthRoute import AuthRoute
+from app.api.route.FileStreamRoute import FileStreamRoute
+from fastapi import Request
 
 router = APIRouter()
 
@@ -17,3 +19,4 @@ async def get_sessions(service: SessionService = Depends(getSessionService)):
 GlobalModelRoute(router)
 #Handle route for authentication
 AuthRoute(router)
+FileStreamRoute(router)
