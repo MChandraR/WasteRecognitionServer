@@ -1,9 +1,17 @@
 from fastapi import Request
+from fastapi import Depends
+from fastapi import UploadFile, File
 from fastapi.routing import APIRouter
+from httpcore import request
 from app.controller.FileStreamController import FileStreamController
 from app.services.GoogleCloudService import GoogleCloudService
+from app.services.DatasetService import DatasetService
+from app.core.dependencies import getDatasetService
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-def FileStreamRoute(router: APIRouter):
+bearer = HTTPBearer()
+
+def FileStreamRoute(router: APIRouter): 
     @router.get("/upload_test")
-    async def upload_test(request:Request):
-        return await FileStreamController.upload_file(request)
+    async def upload_test(file: UploadFile = File, auth: HTTPAuthorizationCredentials = Depends(bearer), datasetService: DatasetService = Depends(getDatasetService)):
+        return await FileStreamController.upload_file(auth=auth, uploadFile=file, datasetService=datasetService)
