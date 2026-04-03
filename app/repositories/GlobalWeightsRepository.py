@@ -11,8 +11,11 @@ class GlobalWeightsRepository:
     async def fetchAll(self) :
         return self.database.find()
     
-    async def fetchByStatus(self, status: str):
-        return self.database.find({"status": status})
+    def fetchByField(self, field: str, value: str):
+        return self.database.find({field: value})
+    
+    def fetchByQuery(self, query: dict):
+        return self.database.find(query)
     
     async def createWeightEntry(self, newEntry : WeightUpdateModel ) -> WeightEntryModel:
         weight_entry = {
@@ -42,7 +45,15 @@ class GlobalWeightsRepository:
             return await self.createWeightEntry(weights, bias)
 
     async def updateStatus(self, entry_id, new_status):
-        await self.database.update_one({'_id': entry_id}, {'$set': {'status': new_status}})
+        query_id = entry_id
+        if isinstance(entry_id, str):
+            from bson import ObjectId
+            try:
+                query_id = ObjectId(entry_id)
+            except Exception:
+                query_id = entry_id
+
+        await self.database.update_one({'_id': query_id}, {'$set': {'status': new_status}})
         
     async def deleteAll(self):
         return self.database.delete_many({})

@@ -66,7 +66,7 @@ class GlobalModelController:
         )
     
     @staticmethod
-    async def updateGlobalModel(globalModelService : GlobalModelService, globalModel : getGlobalModel):
-        updatedEntry = await globalModelService.updateGlobalModel(globalModel)
+    async def updateGlobalModel(globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModel : getGlobalModel):
+        updatedEntry = await globalModelService.updateGlobalModel(trainingSessionService,globalModel)
         return updatedEntry
     

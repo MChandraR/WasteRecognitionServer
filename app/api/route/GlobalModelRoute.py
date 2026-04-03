@@ -33,8 +33,8 @@ def GlobalModelRoute(router):
         return await GlobalModelController.get_list_weight(globalModelService= globalModelService)
 
     @router.get("/api/model/update")
-    async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), globalModel : GlobalModel = Depends(getGlobalModel) ):
-        return await GlobalModelController.updateGlobalModel(globalModelService= globalModelService, globalModel= globalModel)
+    async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModel : GlobalModel = Depends(getGlobalModel) ):
+        return await GlobalModelController.updateGlobalModel(globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModel= globalModel)
     
     @router.get("/api/model/info")
     async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):

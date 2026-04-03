@@ -1,4 +1,5 @@
 import base64
+from bson import ObjectId
 import numpy as np
 
 def base64decode(data: str) -> bytes:
@@ -50,3 +51,24 @@ def pydantic_dict(obj):
     obj["id"] = str(obj["_id"])
     del obj["_id"]
     return obj
+
+def mongo_to_dict(data):
+
+    if data is None:
+        return None
+    
+    # Jika data adalah list (hasil dari collection.find())
+    if isinstance(data, list):
+        return [mongo_to_dict(item) for item in data]
+    
+    # Jika data adalah dictionary (hasil dari collection.find_one())
+    if isinstance(data, dict):
+        result = data.copy()
+        if "_id" in result and isinstance(result["_id"], ObjectId):
+            result["_id"] = str(result["_id"])
+        
+        # Opsional: Jika ada field lain yang bertipe ObjectId, 
+        # kamu bisa menambahkan loop di sini untuk konversi otomatis.
+        return result
+    
+    return data
