@@ -3,11 +3,14 @@ from fastapi.responses import FileResponse
 import io, base64, torch
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Request
+from app.repositories.TrainingRepository import TrainingRepository
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
 import json
 from app.core.auth import verify_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials
+
+from app.services.TrainingSessionService import TrainingSessionService
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -34,13 +37,13 @@ class GlobalModelController:
         return await globalModelService.getAllWeights()
 
     @staticmethod
-    async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService):
-        # buffer = io.BytesIO(base64.b64decode(data.weights))
-        # client_state = torch.load(buffer, map_location="cpu")
+    async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
+     
+        userId = verify_jwt_access_token(auth)
         with open("client_weights.json", "w") as f:
             f.write(str(data.json()))
         #getGlobalModel().load_state_dict(client_state)
-        await globalModelService.addUpdatedWeightToQueue(data)
+        await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
 
         print("Received new weights from client!")
 
@@ -63,7 +66,7 @@ class GlobalModelController:
         )
     
     @staticmethod
-    async def updateGlobalModel(globalModelService : GlobalModelService, globalModel : getGlobalModel):
-        updatedEntry = await globalModelService.updateGlobalModel(globalModel)
+    async def updateGlobalModel(globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModel : getGlobalModel):
+        updatedEntry = await globalModelService.updateGlobalModel(trainingSessionService,globalModel)
         return updatedEntry
     

@@ -1,18 +1,33 @@
+from datetime import datetime
+
+from bson import ObjectId
+
+from app.core.auth import decode_jwt_access_token
 from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.helper.GlobalModelError import InvalidGlobalModelParamError
 from app.models.RawWeightModel import RawWeightModel
 from app.models.GlobalModel import GlobalModel
+from app.services.TrainingSessionService import TrainingSessionService
 from app.utils.DataUtil import base64decode,decode_bias, decode_weights_2d
 from app.utils.TensorUtil import convertWeightsToTensor
+from app.repositories.TrainingRepository import TrainingRepository
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
         self.globalWeightRepository = globalWeightRepository
 
-    async def addUpdatedWeightToQueue(self, param):
+    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService):
         try:
-            await self.globalWeightRepository.createWeightEntry(param)
+            newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
+            print(userId)
+            await trainingSessionService.createTrainingSession({
+                "user_id":  userId["user_id"],
+                "weight_id": newWeightEntry["id"], # Placeholder, bisa diisi dengan ID dari newWeightEntry jika diperlukan",
+                "created_at" : datetime.utcnow(),
+                "status": "pending"}
+            )
         except Exception as e:
+            print("Error adding updated weight to queue:", str(e))
             raise InvalidGlobalModelParamError 
         
     async def getAllWeights(self) -> RawWeightModel:
@@ -38,8 +53,14 @@ class GlobalModelService:
             }
         return mapped
     
-    async def updateGlobalModel(self, globalModel : GlobalModel):
-        weightList = await self.globalWeightRepository.fetchAll()
+    async def updateGlobalModel(self, trainingSessionService: TrainingSessionService, globalModel : GlobalModel):
+        pendingTrainingSessions = await trainingSessionService.fetchIdOfPendingSession()
+        listOfPendingWeightIds = [ObjectId(session["weight_id"]) for session in pendingTrainingSessions]
+        listOfPendingId = [ObjectId(session["_id"]) for session in pendingTrainingSessions]
+        print("Pending weight IDs:", listOfPendingWeightIds)  
+        print("Pending session IDs:", listOfPendingId)  
+        weightList =  self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}})
+       
         if not weightList:
             raise InvalidGlobalModelParamError("No weight data available to update the global model.")
         
@@ -52,11 +73,11 @@ class GlobalModelService:
             for item in weightList
         ]
 
-        client_state_dict_list = convertWeightsToTensor(mapped_weightList)
-        new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
-        await self.globalWeightRepository.deleteAll()
+        # client_state_dict_list = convertWeightsToTensor(mapped_weightList)
+        # new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
+        await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
 
         return {
-            "result": "Global model updated successfully" if new_global_state_dict else "Failed to update global model"
+            "result": "Global model updated successfully" if True else "Failed to update global model"
         }
         

@@ -1,4 +1,6 @@
 from fastapi import Request
+from app.repositories.TrainingRepository import TrainingRepository
+from app.services.TrainingSessionService import TrainingSessionService
 from app.services.MongoDBServices import MongoDBService
 from app.repositories.UserRepository import UserRepository
 from app.repositories.SessionRepository import SessionRepository
@@ -8,6 +10,8 @@ from app.services.SessionService import SessionService
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.services.GlobalModelService import GlobalModelService
+from app.services.GoogleCloudService import GoogleCloudService
+from app.services.DatasetService import DatasetService
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
@@ -35,3 +39,16 @@ def getGlobalModelInfoService(request : Request):
     mongo_service = getMongoDBService(request)
     globalModelInfoRepository = GlobalModelInfoRepository(mongo_service) 
     return GlobalModelInfoService(globalModelInfoRepository= globalModelInfoRepository)
+
+def getDatasetService(request : Request):
+    google_cloud_service = request.app.state.google_cloud_service
+    return DatasetService(google_cloud_service= google_cloud_service)
+
+def getTrainingSessionService(request : Request):
+    mongo_service = getMongoDBService(request)
+    trainingRepository = TrainingRepository(mongo_service)
+    return TrainingSessionService(training_repository=trainingRepository)
+
+def getTrainigRepository(request : Request):
+    mongo_service = getMongoDBService(request)
+    return TrainingRepository(mongo_service)
