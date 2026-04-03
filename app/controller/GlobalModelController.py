@@ -2,8 +2,8 @@ import os
 from fastapi.responses import FileResponse
 import io, base64, torch
 from app.models.WeightUpdateModel import WeightUpdateModel
-from fastapi import Request
-from app.repositories.TrainingRepository import TrainingRepository
+from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
 import json
@@ -38,16 +38,17 @@ class GlobalModelController:
 
     @staticmethod
     async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
-     
         userId = verify_jwt_access_token(auth)
         with open("client_weights.json", "w") as f:
             f.write(str(data.json()))
-        #getGlobalModel().load_state_dict(client_state)
-        await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
 
-        print("Received new weights from client!")
+        status, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
 
-        return  {"result": "Weights updated successfully"}
+        return ResponseBody[GlobalModelInfoModel](
+            status=200,
+            message=message,
+            data=None
+        )
     
     @staticmethod
     async def donwloadGlobalModel(modelType : str = "global", auth : HTTPAuthorizationCredentials = None):

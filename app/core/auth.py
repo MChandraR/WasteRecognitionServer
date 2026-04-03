@@ -37,22 +37,13 @@ def decode_jwt_access_token(token: str):
         user_id: str = payload.get("user_id")
         
         if user_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token tidak memiliki user_id"
-            )
+            raise InvalidTokenError("Token tidak valid: user_id tidak ditemukan")
             
         return user_id
 
     except jwt.ExpiredSignatureError:
         # Token sudah kadaluarsa (berdasarkan field "exp")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token sudah kadaluarsa"
-        )
+        raise InvalidTokenError("Token tidak valid: user_id tidak ditemukan")
     except jwt.InvalidTokenError:
         # Token tidak valid (salah key, format rusak, dll)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token tidak valid"
-        )
+        raise InvalidTokenError("Token tidak valid: user_id tidak ditemukan")
