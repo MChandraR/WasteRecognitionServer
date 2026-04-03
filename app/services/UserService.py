@@ -9,6 +9,10 @@ class UserService():
     def __init__(self, userRepository: UserRepository):
         super().__init__()
         self.userRepository = userRepository
+    
+    async def getUsersInfo(self):
+        userCount = self.userRepository.countUsers()
+        return userCount
 
     async def getAllUser(self):
         return self.userRepository.fetchAll()

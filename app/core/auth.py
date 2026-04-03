@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Optional
+from fastapi import HTTPException
 from jose import jwt
 import os
 from app.helper.AuthError import InvalidTokenError, NoTokenProvidedError
@@ -22,3 +23,36 @@ def verify_jwt_access_token(auth: Optional[HTTPAuthorizationCredentials]):
         return payload
     except jwt.JWTError:
         raise InvalidTokenError("Invalid jwt token")
+    
+def decode_jwt_access_token(token: str):
+    try:
+        # Decode token menggunakan SECRET_KEY dan ALGORITHM yang sama saat pembuatan
+        payload = jwt.decode(
+            token, 
+            os.getenv("SECRET_KEY"), 
+            algorithms=[os.getenv("ALGORITHM")]
+        )
+        
+        # Ambil user_id dari payload
+        user_id: str = payload.get("user_id")
+        
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token tidak memiliki user_id"
+            )
+            
+        return user_id
+
+    except jwt.ExpiredSignatureError:
+        # Token sudah kadaluarsa (berdasarkan field "exp")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token sudah kadaluarsa"
+        )
+    except jwt.InvalidTokenError:
+        # Token tidak valid (salah key, format rusak, dll)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token tidak valid"
+        )

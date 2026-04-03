@@ -2,11 +2,18 @@ from app.models.LoginRequestModel import LoginRequestModel
 from app.services.UserService import UserService
 from app.models.api_response.ResponseBody import ResponseBody
 from app.models.api_response.LoginResponseModel import LoginResponseModel
+from app.models.api_response.UsersInformation import UsersInformation
 
 class UserController:
     @staticmethod
-    async def get_all_users(userService: UserService):
-        return await userService.getAllUser()
+    async def getUsersInformation(userService: UserService)->ResponseBody[UsersInformation]:
+        total_users = await userService.getUsersInfo()
+        print("Total users:", total_users)
+        return ResponseBody[UsersInformation](
+            status=200,
+            message="Users information retrieved successfully",
+            data=UsersInformation(total_users=total_users)
+        )
 
     @staticmethod
     async def login(data: LoginRequestModel, userService: UserService, sessionService: UserService)-> ResponseBody[LoginResponseModel]:

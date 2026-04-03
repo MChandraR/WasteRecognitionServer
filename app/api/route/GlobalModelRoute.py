@@ -1,13 +1,16 @@
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.controller.GlobalModelController import GlobalModelController
+from app.repositories import TrainingRepository
 from app.services.GlobalModelService import GlobalModelService
-from app.core.dependencies import getGlobalModelService
+from app.core.dependencies import getGlobalModelService, getTrainingSessionService
 from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.core.dependencies import getGlobalModelInfoService
 from app.core.dependencies import getGlobalModel
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Depends
+
+from app.services.TrainingSessionService import TrainingSessionService
 
 security = HTTPBearer(auto_error=False)
 
@@ -22,8 +25,8 @@ def GlobalModelRoute(router):
         return await GlobalModelController.getCurrentWeightForClient(auth=auth)
 
     @router.post("/api/model/weight")
-    async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService)):
-        return await GlobalModelController.update_param( data, globalModelService= globalModelService)
+    async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService), trainingService : TrainingSessionService = Depends(getTrainingSessionService), auth : HTTPAuthorizationCredentials = Depends(security) ):
+        return await GlobalModelController.update_param( data, globalModelService= globalModelService, trainingSessionService=trainingService, auth=auth)
 
     @router.get("/api/weights")
     async def get_weights(globalModelService = Depends(getGlobalModelService)):
