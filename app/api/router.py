@@ -1,58 +1,24 @@
 from fastapi import APIRouter
-from app.controller.UserController import UserController
-from app.controller.GlobalModelController import GlobalModelController
-from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.controller.SessionController import SessionController
-from app.models.GlobalModel import GlobalModel
-from app.services.UserService import UserService
 from app.services.SessionService import SessionService
-from app.models.LoginRequestModel import LoginRequestModel
-from app.models.WeightUpdateModel import WeightUpdateModel
-from app.core.dependencies import getGlobalModelService
-from app.services.GlobalModelService import GlobalModelService
 from fastapi import Depends
-from app.core.dependencies import getUserService , getSessionService, getGlobalModel, getGlobalModelInfoService
+from app.core.dependencies import  getSessionService
+from app.api.route.GlobalModelRoute import GlobalModelRoute
+from app.api.route.AuthRoute import AuthRoute
+from app.api.route.UserRoute import UserRoute
+from app.api.route.FileStreamRoute import FileStreamRoute
+from fastapi import Request
 
 router = APIRouter()
-
-#Route for user data
-@router.get("/users")
-async def get_users(service: UserService = Depends(getUserService)):
-    return await UserController.get_all_users(service)
-@router.post("/login")
-async def login(data: LoginRequestModel, service: UserService = Depends(getUserService), sessionService: SessionService = Depends(getSessionService)):
-    return await UserController.login(data, service, sessionService)
-@router.post("/register")
-async def register(data: LoginRequestModel, service: UserService = Depends(getUserService)):
-    return await UserController.register(data, service)
-
-@router.get("/model/info")
-async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService)):
-    return await GlobalModelInfoController.getModelInfo(globalModelInfoService=globalModelInfoService)
-
-#router.post("/update_param")(GlobalModelController.update_param)
 
 #Route for session data
 @router.get("/sessions")
 async def get_sessions(service: SessionService = Depends(getSessionService)):
     return await SessionController.getAllSession(service)
 
-@router.get("/model/weight")
-async def get_current_weight(globalModelService : GlobalModelService = Depends(getGlobalModelService)):
-    return await GlobalModelController.getCurrentWeightForClient()
-
-@router.post("/model/weight")
-async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService)):
-    return await GlobalModelController.update_param( data, globalModelService= globalModelService)
-
-@router.get("/weights")
-async def get_weights(globalModelService = Depends(getGlobalModelService)):
-    return await GlobalModelController.get_list_weight(globalModelService= globalModelService)
-
-@router.get("/model/download")
-async def download_global_model(model : str = "global"):
-    return await GlobalModelController.donwloadGlobalModel(modelType=model)
-
-@router.get("/model/update")
-async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), globalModel : GlobalModel = Depends(getGlobalModel) ):
-    return await GlobalModelController.updateGlobalModel(globalModelService= globalModelService, globalModel= globalModel)
+#Handle route for global model info
+GlobalModelRoute(router)
+#Handle route for authentication
+AuthRoute(router)
+FileStreamRoute(router)
+UserRoute(router)

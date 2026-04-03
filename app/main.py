@@ -4,8 +4,11 @@ from app.api.router import router
 from contextlib import asynccontextmanager
 import logging
 from app.services.MongoDBServices import MongoDBService
+from app.services.GoogleCloudService import GoogleCloudService
 from app.api.error import setupErroorHandlers
 from app.models.GlobalModel import GlobalModel   
+from dotenv import load_dotenv
+import os
 
 app = FastAPI(title="Federated Learning Server")
 
@@ -26,8 +29,14 @@ async def lifespan(app: FastAPI):
     logger.info("Application starting up: initializing resources (e.g., database connections)...")
     mongo_service = MongoDBService() 
     global_model = GlobalModel()
+    load_dotenv()  # Load environment variables from .env file
     # Pastikan di dalam MongoDBService ada logic untuk connect ke DB
-    
+    app.state.google_cloud_service = GoogleCloudService(
+        client_id=os.getenv("GCP_CLIENT_ID"),
+        client_secret=os.getenv("GCP_CLIENT_SECRET"),
+        refresh_token=os.getenv("REFRESH_TOKEN"),
+        folder_id=os.getenv("DRIVE_FOLDER_ID")
+    )
     # SIMPAN KE STATE
     app.state.mongo_service = mongo_service 
     app.state.global_model = global_model

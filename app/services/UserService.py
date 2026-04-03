@@ -3,11 +3,16 @@ from app.core.security import verify_password
 from app.helper.UserError import InvalidCredentialsError, UserAlreadyExistsError
 from app.services.SessionService import SessionService
 from app.core.security import hash_password
+from app.utils.DataUtil import pydantic_dict
 
 class UserService():
     def __init__(self, userRepository: UserRepository):
         super().__init__()
         self.userRepository = userRepository
+    
+    async def getUsersInfo(self):
+        userCount = self.userRepository.countUsers()
+        return userCount
 
     async def getAllUser(self):
         return self.userRepository.fetchAll()
@@ -17,9 +22,11 @@ class UserService():
     
     async def login(self, username: str, password: str, sessionService: SessionService):
         userData = self.userRepository.fetchByField("username", username)
+        userData = pydantic_dict(userData) if userData else None
         if userData and verify_password(password, userData["password"]):
-            newSession = await sessionService.createSession(userData["_id"])
+            newSession = await sessionService.createSession(userData["id"])
             userData["token"] = newSession["token"] 
+            userData["expiresAt"] = newSession["expires_at"]
             return userData
         raise InvalidCredentialsError("Invalid username or password")
     

@@ -7,6 +7,9 @@ class UserRepository:
 
     def fetchAll(self):
         return self.database.find()
+
+    def countUsers(self):
+        return self.database.count_documents({})
     
     def fetchByField(self, field: str, value: str):
         return self.database.find_one({ field : value})

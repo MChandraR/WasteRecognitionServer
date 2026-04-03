@@ -15,7 +15,6 @@ class GlobalModelInfoRepository:
         self.database.insert_one(model_info.model_dump())
         return model_info
 
-    
     def update_global_model_info(self, model_info):
         self.database.update_one({}, {"$set": model_info}, upsert=True)
         return model_info
