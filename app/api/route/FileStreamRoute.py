@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 bearer = HTTPBearer()
 
 def FileStreamRoute(router: APIRouter): 
-    @router.get("/upload_test")
+    @router.post("/api/dataset")
     async def upload_test(file: UploadFile = File, auth: HTTPAuthorizationCredentials = Depends(bearer), datasetService: DatasetService = Depends(getDatasetService)):
+        return {"message": "File received", "filename": file.filename, "content_type": file.content_type, "auth": auth.credentials}
         return await FileStreamController.upload_file(auth=auth, uploadFile=file, datasetService=datasetService)
