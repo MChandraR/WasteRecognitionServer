@@ -210,3 +210,5 @@ __marimo__/
 .env.*
 myenv
 model
+
+dataset/

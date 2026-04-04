@@ -6,6 +6,11 @@ import json
 from torchvision import models
 from app.utils.DateTimeUtil import get_current_timestamp
 from torch.utils.mobile_optimizer import optimize_for_mobile
+from app.utils.DatasetUtil import dataset_loader
+from sklearn.metrics import confusion_matrix
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
 
 class GlobalModel():
     def __init__(self):
@@ -17,15 +22,15 @@ class GlobalModel():
         self.model.eval()
 
         # torch.save(self.model, "model/model.pth")
-        # self.saveModelForMobileInterpreter()
-        # self.saveClassifierParams()
+        self.saveModelForMobileInterpreter()
+        self.saveClassifierParams()
 
 
         # # Pisahkan backbone (tanpa classifier)
         # print(self.model.avgpool)
-        # self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
-        # scripted_backbone = torch.jit.script(self.backbone)
-        # scripted_backbone._save_for_lite_interpreter("backbone.ptl")
+        self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
+        scripted_backbone = torch.jit.script(self.backbone)
+        scripted_backbone._save_for_lite_interpreter("model/backbone.ptl")
 
         # # Simpan classifier param
         # state = self.model.state_dict()
@@ -92,6 +97,81 @@ class GlobalModel():
         with open("model/classifier_params.json", "w") as f:
             json.dump({"weights": mobile_weights, "bias": mobile_bias}, f)
 
+    def evaluateModel(self):
+        self.model.eval()
+        dataloader = dataset_loader("dataset", batch_size=100, img_size=224, shuffle=False, num_workers=10, mode="test")[0]["test"]
+        loss_fn = nn.CrossEntropyLoss()
+        
+        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        print(f"Using device: {device} for evaluation")
+        
+        model = self.model.to(device)
+
+        count = 0
+        total_accuracy = 0.0
+
+        # Siapkan list untuk menyimpan semua prediksi dan label asli
+        all_preds = []
+        all_targets = []
+
+        with torch.no_grad():
+            for data, target in dataloader:
+                count += 1
+                print(f"Evaluating batch {count}...")
+                data = data.to(device)
+                target = target.to(device)
+                
+                output = model(data)
+                loss = loss_fn(output, target)
+                
+                # Ambil prediksi kelas (index dengan probabilitas tertinggi)
+                preds = output.argmax(dim=1)
+                
+                # Simpan prediksi dan target ke dalam list
+                # WAJIB dipindahkan ke .cpu() dan diubah ke numpy array
+                all_preds.extend(preds.cpu().numpy())
+                all_targets.extend(target.cpu().numpy())
+                
+                accuracy = (preds == target).float().mean().item()
+                total_accuracy += accuracy
+                print(accuracy)
+
+                # Catatan: Hapus atau perbesar batasan ini jika ingin mengevaluasi SELURUH dataset
+                # if count >= 10:  
+                #     break
+                    
+        final_accuracy = total_accuracy / count if count > 0 else 0.0
+
+        # ==========================================
+        # MEMBUAT DAN MENAMPILKAN CONFUSION MATRIX
+        # ==========================================
+        # 1. Hitung Confusion Matrix menggunakan scikit-learn
+        cm = confusion_matrix(all_targets, all_preds)
+        
+        # 2. Visualisasi menggunakan Seaborn
+        plt.figure(figsize=(10, 8))
+        
+        # Jika Anda punya daftar nama kelas (misal dari dataloader), Anda bisa memasukkannya ke parameter xticklabels dan yticklabels
+        # class_names = dataloader.dataset.classes 
+        
+        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
+        plt.title('Confusion Matrix Evaluasi Model')
+        plt.ylabel('Label Asli (True Label)')
+        plt.xlabel('Prediksi Model (Predicted Label)')
+        plt.tight_layout()
+        
+        # Simpan gambar atau tampilkan langsung
+        plt.savefig('confusion_matrix.png') 
+        plt.show()
+
+        return {
+            "accuracy": final_accuracy,
+            "confusion_matrix": cm.tolist(), # Opsional: kembalikan sebagai list jika butuh datanya
+            "timestamp": get_current_timestamp() # Asumsi fungsi ini sudah Anda definisikan sebelumnya
+        }
+        
+
+
     def predict(self, img_t):
         # Load gambar
         img = Image.open("test.jpg").convert("RGB")
@@ -106,4 +186,4 @@ class GlobalModel():
         print("Predicted class index:", predicted.item(), "Label:", label[predicted.item()])
 
 
-GlobalModel()
+# GlobalModel()
