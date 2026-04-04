@@ -110,7 +110,6 @@ class GlobalModel():
         count = 0
         total_accuracy = 0.0
 
-        # Siapkan list untuk menyimpan semua prediksi dan label asli
         all_preds = []
         all_targets = []
 
@@ -122,38 +121,20 @@ class GlobalModel():
                 target = target.to(device)
                 
                 output = model(data)
-                loss = loss_fn(output, target)
-                
-                # Ambil prediksi kelas (index dengan probabilitas tertinggi)
+                loss = loss_fn(output, target)                
                 preds = output.argmax(dim=1)
                 
-                # Simpan prediksi dan target ke dalam list
-                # WAJIB dipindahkan ke .cpu() dan diubah ke numpy array
                 all_preds.extend(preds.cpu().numpy())
                 all_targets.extend(target.cpu().numpy())
                 
                 accuracy = (preds == target).float().mean().item()
                 total_accuracy += accuracy
                 print(accuracy)
-
-                # Catatan: Hapus atau perbesar batasan ini jika ingin mengevaluasi SELURUH dataset
-                # if count >= 10:  
-                #     break
                     
         final_accuracy = total_accuracy / count if count > 0 else 0.0
-
-        # ==========================================
-        # MEMBUAT DAN MENAMPILKAN CONFUSION MATRIX
-        # ==========================================
-        # 1. Hitung Confusion Matrix menggunakan scikit-learn
         cm = confusion_matrix(all_targets, all_preds)
         
-        # 2. Visualisasi menggunakan Seaborn
         plt.figure(figsize=(10, 8))
-        
-        # Jika Anda punya daftar nama kelas (misal dari dataloader), Anda bisa memasukkannya ke parameter xticklabels dan yticklabels
-        # class_names = dataloader.dataset.classes 
-        
         sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
         plt.title('Confusion Matrix Evaluasi Model')
         plt.ylabel('Label Asli (True Label)')
@@ -162,8 +143,7 @@ class GlobalModel():
         
         # Simpan gambar atau tampilkan langsung
         plt.savefig('confusion_matrix.png') 
-        plt.show()
-
+        
         return {
             "accuracy": final_accuracy,
             "confusion_matrix": cm.tolist(), # Opsional: kembalikan sebagai list jika butuh datanya
