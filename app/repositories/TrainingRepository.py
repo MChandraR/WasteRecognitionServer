@@ -11,7 +11,7 @@ class TrainingRepository:
         return result
     
     def fetchByField(self, field: str, value: str):
-        return self.database.find_one({ field : value})
+        return self.database.find({ field : value})
     
     def fetchByQueryandField(self, query: dict, field: dict):
         return self.database.find(query, field)

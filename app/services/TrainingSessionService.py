@@ -21,3 +21,23 @@ class TrainingSessionService:
     
     async def updateSessionStatus(self, session_id : List[ObjectId], new_status: str):
         self.training_repository.update_many(session_id, {"status": new_status})
+    
+    async def checkIfSessionPendingForUser(self, user_id: str) -> bool:
+        print("Checking pending session for user_id:", user_id)
+        trainingSessionCursor = self.training_repository.fetchByQueryandField({"status": "pending", "user_id": user_id}, {"weight_id": 1})
+        trainingSessionList = trainingSessionCursor.to_list(length=None)
+        has_pending = len(trainingSessionList) > 0
+        return has_pending
+    
+    async def getTrainingSessionForUser(self, user_id: str) -> List[TrainingSessionModel]:
+        trainingSessionCursor = self.training_repository.fetchByField("user_id", user_id)
+        trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
+        return [ 
+            TrainingSessionModel(
+                user_id=session["user_id"],
+                session_id=str(session["_id"]),
+                weight_id=str(session["weight_id"]),
+                status=session["status"],
+                created_at=str(session["created_at"])
+            ) for session in
+            mongo_to_dict(trainingSessionList) ]

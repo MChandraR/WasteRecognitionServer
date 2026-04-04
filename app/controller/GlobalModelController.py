@@ -2,14 +2,15 @@ import os
 from fastapi.responses import FileResponse
 import io, base64, torch
 from app.models.WeightUpdateModel import WeightUpdateModel
-from fastapi import Request
-from app.repositories.TrainingRepository import TrainingRepository
+from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.models.api_response.ResponseBody import ResponseBody
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
 import json
 from app.core.auth import verify_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials
-
+from app.models.GlobalModel import GlobalModel
 from app.services.TrainingSessionService import TrainingSessionService
 
 class GlobalModelController:
@@ -38,16 +39,17 @@ class GlobalModelController:
 
     @staticmethod
     async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
-     
         userId = verify_jwt_access_token(auth)
         with open("client_weights.json", "w") as f:
             f.write(str(data.json()))
-        #getGlobalModel().load_state_dict(client_state)
-        await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
 
-        print("Received new weights from client!")
+        status, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
 
-        return  {"result": "Weights updated successfully"}
+        return ResponseBody[GlobalModelInfoModel](
+            status=200,
+            message=message,
+            data=None
+        )
     
     @staticmethod
     async def donwloadGlobalModel(modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
@@ -69,4 +71,16 @@ class GlobalModelController:
     async def updateGlobalModel(globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModel : getGlobalModel):
         updatedEntry = await globalModelService.updateGlobalModel(trainingSessionService,globalModel)
         return updatedEntry
-    
+
+    @staticmethod
+    async def evaluateModel(globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService):
+        evaluationResult = globalModel.evaluateModel()
+        globalModelnfo = await globalModelInfoService.getModelInfo()
+        version = int(globalModelnfo.model_version.split(".")[0]) + 1
+        await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
+            model_name="EfficientNetB0",
+            model_version=f"{version}.0.0",
+            accuracy=evaluationResult["accuracy"],
+            last_updated=evaluationResult["timestamp"] 
+        ))
+        return evaluationResult

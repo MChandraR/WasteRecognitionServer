@@ -16,19 +16,25 @@ class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
         self.globalWeightRepository = globalWeightRepository
 
-    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService):
-        try:
-            newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
-            print(userId)
-            await trainingSessionService.createTrainingSession({
-                "user_id":  userId["user_id"],
-                "weight_id": newWeightEntry["id"], # Placeholder, bisa diisi dengan ID dari newWeightEntry jika diperlukan",
-                "created_at" : datetime.utcnow(),
-                "status": "pending"}
-            )
-        except Exception as e:
-            print("Error adding updated weight to queue:", str(e))
-            raise InvalidGlobalModelParamError 
+    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService) :
+        isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
+        print("Is there a pending session for user?", isSessionPendingForUser)
+        if isSessionPendingForUser == True:
+            return False, "User already has a pending training session. Please wait until it is processed before submitting new weights."
+        else:
+            try:
+                newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
+                print(userId)
+                await trainingSessionService.createTrainingSession({
+                    "user_id":  userId["user_id"],
+                    "weight_id": newWeightEntry["id"], # Placeholder, bisa diisi dengan ID dari newWeightEntry jika diperlukan",
+                    "created_at" : datetime.utcnow(),
+                    "status": "pending"}
+                )
+            except Exception as e:
+                print("Error adding updated weight to queue:", str(e))
+                return False, "Failed to add updated weight to queue due to an internal error."
+        return True, "Weights added to queue successfully."
         
     async def getAllWeights(self) -> RawWeightModel:
         weightDataList = await self.globalWeightRepository.fetchAll()
@@ -73,8 +79,8 @@ class GlobalModelService:
             for item in weightList
         ]
 
-        # client_state_dict_list = convertWeightsToTensor(mapped_weightList)
-        # new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
+        client_state_dict_list = convertWeightsToTensor(mapped_weightList)
+        new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
         await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
 
         return {

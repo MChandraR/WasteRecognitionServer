@@ -1,18 +1,19 @@
 from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
-from app.models.GlobalModelInfo import GlobalModelInfo
+from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 
 class GlobalModelInfoService:
     def __init__(self, globalModelInfoRepository: GlobalModelInfoRepository):
         self.globalModelInfoRepository = globalModelInfoRepository
         global_model_info = globalModelInfoRepository.get_global_model_info()
         if global_model_info == None or global_model_info == {}:
-            global_model_info : GlobalModelInfo = GlobalModelInfo(
+            global_model_info : GlobalModelInfoModel = GlobalModelInfoModel(
                 model_name="EfficientNet-B0",
                 model_version="1.0.0",
-                last_updated="-"
+                last_updated="-",
+                id=global_model_info.get("id", "") if global_model_info else ""
             )
             globalModelInfoRepository.create_global_model_info(global_model_info)
 
     
-    async def getModelInfo(self) -> GlobalModelInfo :
+    async def getModelInfo(self) -> GlobalModelInfoModel :
         return self.globalModelInfoRepository.get_global_model_info()
