@@ -9,8 +9,9 @@ from app.core.dependencies import getGlobalModel
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Depends
-
+from app.core.dependencies import getModelEvaluationService
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.ModelEvaluationService import ModelEvaluationService
 
 security = HTTPBearer(auto_error=False)
 
@@ -42,5 +43,5 @@ def GlobalModelRoute(router):
         return await GlobalModelInfoController.getModelInfo(auth=auth,globalModelInfoService=globalModelInfoService)
     
     @router.get("/api/model/evaluate")
-    async def evaluate_model(globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService)):
-        return await GlobalModelController.evaluateModel(globalModel=globalModel, globalModelInfoService=globalModelInfoService)
+    async def evaluate_model(globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService)):
+        return await GlobalModelController.evaluateModel(globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService)

@@ -5,6 +5,7 @@ from app.services.MongoDBServices import MongoDBService
 from app.repositories.UserRepository import UserRepository
 from app.repositories.SessionRepository import SessionRepository
 from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
+from app.repositories.ModelEvaluationRepository import ModelEvaluationRepository
 from app.services.UserService import UserService
 from app.services.SessionService import SessionService
 from app.services.GlobalModelInfoService import GlobalModelInfoService
@@ -12,6 +13,7 @@ from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.services.GlobalModelService import GlobalModelService
 from app.services.GoogleCloudService import GoogleCloudService
 from app.services.DatasetService import DatasetService
+from app.services.ModelEvaluationService import ModelEvaluationService
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
@@ -52,3 +54,8 @@ def getTrainingSessionService(request : Request):
 def getTrainigRepository(request : Request):
     mongo_service = getMongoDBService(request)
     return TrainingRepository(mongo_service)
+
+def getModelEvaluationService(request: Request)->ModelEvaluationService:
+    mongo_service = getMongoDBService(request)
+    modelEvaluationRepository = ModelEvaluationRepository(mongoDBService=mongo_service)
+    return ModelEvaluationService(modelEvaluationRepository=modelEvaluationRepository)

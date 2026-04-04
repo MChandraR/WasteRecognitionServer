@@ -11,7 +11,9 @@ import json
 from app.core.auth import verify_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials
 from app.models.GlobalModel import GlobalModel
+from app.models.domain.ModelEvaluation import ModelEvaluation
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.ModelEvaluationService import ModelEvaluationService
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -73,14 +75,15 @@ class GlobalModelController:
         return updatedEntry
 
     @staticmethod
-    async def evaluateModel(globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService):
+    async def evaluateModel(globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
         evaluationResult = globalModel.evaluateModel()
         globalModelnfo = await globalModelInfoService.getModelInfo()
-        version = int(globalModelnfo.model_version.split(".")[0]) + 1
+        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
         await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
+            id="",
             model_name="EfficientNetB0",
-            model_version=f"{version}.0.0",
-            accuracy=evaluationResult["accuracy"],
-            last_updated=evaluationResult["timestamp"] 
+            model_version=str(globalModelnfo["model_version"]),
+            accuracy=str(evaluationResult["accuracy"]),
+            last_updated=str(evaluationResult["timestamp"] )
         ))
         return evaluationResult
