@@ -20,5 +20,5 @@ class GlobalModelInfoService:
         return self.globalModelInfoRepository.get_global_model_info()
 
     async def updateModelInfo(self, new_info: GlobalModelInfoModel) -> GlobalModelInfoModel:
-        updated_info = self.globalModelInfoRepository.update_global_model_info(new_info.model_dump())
+        updated_info = self.globalModelInfoRepository.update_global_model_info(new_info if type(new_info) is dict else new_info.model_dump())
         return updated_info

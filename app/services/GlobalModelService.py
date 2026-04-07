@@ -7,10 +7,13 @@ from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.helper.GlobalModelError import InvalidGlobalModelParamError
 from app.models.RawWeightModel import RawWeightModel
 from app.models.GlobalModel import GlobalModel
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.utils.DataUtil import base64decode,decode_bias, decode_weights_2d
 from app.utils.TensorUtil import convertWeightsToTensor
 from app.repositories.TrainingRepository import TrainingRepository
+from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.utils.DataUtil import mongo_to_dict
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
@@ -27,9 +30,14 @@ class GlobalModelService:
                 print(userId)
                 await trainingSessionService.createTrainingSession({
                     "user_id":  userId["user_id"],
-                    "weight_id": newWeightEntry["id"], # Placeholder, bisa diisi dengan ID dari newWeightEntry jika diperlukan",
+                    "weight_id": newWeightEntry["id"], 
+                    "num_data" : param.num_sample,
+                    "label_count" : param.label_count,
+                    "average_loss" : param.average_loss,
+                    "loss" : param.loss,
                     "created_at" : datetime.utcnow(),
-                    "status": "pending"}
+                    "status": "pending"
+                    }
                 )
             except Exception as e:
                 print("Error adding updated weight to queue:", str(e))
@@ -59,22 +67,24 @@ class GlobalModelService:
             }
         return mapped
     
-    async def updateGlobalModel(self, trainingSessionService: TrainingSessionService, globalModel : GlobalModel):
-        pendingTrainingSessions = await trainingSessionService.fetchIdOfPendingSession()
+    async def updateGlobalModel(self, trainingSessionService: TrainingSessionService, globalModelInfoService : GlobalModelInfoService,  globalModel : GlobalModel):
+        pendingTrainingSessions = await trainingSessionService.fetchIdandLabelCountOfPendingSession()
+        pair_of_weightid_and_data_count = {str(data["weight_id"]) : data["num_data"] for data in pendingTrainingSessions}
         listOfPendingWeightIds = [ObjectId(session["weight_id"]) for session in pendingTrainingSessions]
         listOfPendingId = [ObjectId(session["_id"]) for session in pendingTrainingSessions]
         print("Pending weight IDs:", listOfPendingWeightIds)  
         print("Pending session IDs:", listOfPendingId)  
-        weightList =  self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}})
+        weightList =  mongo_to_dict( self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}}).to_list())
        
         if not weightList:
             raise InvalidGlobalModelParamError("No weight data available to update the global model.")
+
         
         mapped_weightList = [
             {
                 "weights": decode_weights_2d(item["weights"], 6, 1280),
                 "bias": decode_bias(item["bias"]),
-                "num_data": item["num_data"]
+                "num_data": pair_of_weightid_and_data_count[item["_id"]]
             }
             for item in weightList
         ]
@@ -82,6 +92,10 @@ class GlobalModelService:
         client_state_dict_list = convertWeightsToTensor(mapped_weightList)
         new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
         await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
+        globalModelnfo = await globalModelInfoService.getModelInfo()
+        version = int(globalModelnfo["model_version"].split(".")[0]) + 1
+        globalModelnfo["model_version"] = f"{version}.0.0"
+        await globalModelInfoService.updateModelInfo(globalModelnfo)
 
         return {
             "result": "Global model updated successfully" if True else "Failed to update global model"

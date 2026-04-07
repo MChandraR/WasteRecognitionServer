@@ -1,6 +1,7 @@
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.controller.GlobalModelController import GlobalModelController
 from app.repositories import TrainingRepository
+from app.services import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModelService, getTrainingSessionService
 from app.controller.GlobalModelInfoController import GlobalModelInfoController
@@ -34,8 +35,8 @@ def GlobalModelRoute(router):
         return await GlobalModelController.get_list_weight(globalModelService= globalModelService)
 
     @router.get("/api/model/update")
-    async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModel : GlobalModel = Depends(getGlobalModel) ):
-        return await GlobalModelController.updateGlobalModel(globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModel= globalModel)
+    async def update_global_model(globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel) ):
+        return await GlobalModelController.updateGlobalModel(globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModelInfoService= globalModelInfoService, globalModel= globalModel)
     
     @router.get("/api/model/info")
     async def get_model_info(globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):

@@ -18,6 +18,12 @@ class TrainingSessionService:
         cursor = self.training_repository.fetchByQueryandField({"status": "pending"}, {"weight_id": 1})
         pending_sessions = list(cursor)
         return mongo_to_dict(pending_sessions)
+
+    async def fetchIdandLabelCountOfPendingSession(self) :
+        # Hanya ambil field weight_id supaya bisa mencocokkan global_weights._id
+        cursor = self.training_repository.fetchByQueryandField({"status": "pending"}, {"weight_id": 1, "num_data" : 1})
+        pending_sessions =list(cursor)
+        return mongo_to_dict(pending_sessions)
     
     async def updateSessionStatus(self, session_id : List[ObjectId], new_status: str):
         self.training_repository.update_many(session_id, {"status": new_status})
@@ -36,8 +42,12 @@ class TrainingSessionService:
             TrainingSessionModel(
                 user_id=session["user_id"],
                 session_id=str(session["_id"]),
+                num_data = session["num_data"],
+                label_count = session["label_count"],
                 weight_id=str(session["weight_id"]),
                 status=session["status"],
+                average_loss=session["average_loss"],
+                loss=session["loss"],
                 created_at=str(session["created_at"])
             ) for session in
             mongo_to_dict(trainingSessionList) ]
