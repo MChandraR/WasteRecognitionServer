@@ -14,9 +14,13 @@ from app.services.GlobalModelService import GlobalModelService
 from app.services.GoogleCloudService import GoogleCloudService
 from app.services.DatasetService import DatasetService
 from app.services.ModelEvaluationService import ModelEvaluationService
+from app.services.S3_service import S3Service
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
+
+def getS3Service(request : Request) -> S3Service: 
+    return request.app.state.s3_service 
 
 def getUserService(request : Request) -> UserService:
     mongo_service = getMongoDBService(request)

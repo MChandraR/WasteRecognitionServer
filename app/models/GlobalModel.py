@@ -11,14 +11,19 @@ from sklearn.metrics import confusion_matrix
 import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
+import io
+from app.services.S3_service import S3Service
 
 class GlobalModel():
-    def __init__(self):
+    def __init__(self, s3_service : S3Service = None ):
+        self.s3_service = s3_service
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         # self.model = models.efficientnet_b0(pretrained=True)
         # self.num_ftrs = self.model.classifier[1].in_features
         # self.model.classifier[1] = nn.Linear(self.num_ftrs, 6)  # mis
         # self.model.load_state_dict(torch.load("model/default/model.pth", map_location=torch.device('cpu')))
-        self.model = torch.load("model/model.pth", map_location=torch.device('cpu'), weights_only=False)
+        model_source = s3_service.download_obj(bucket=s3_service.bucket_name, object_name="models/model.pth") if s3_service is None else "model/model.pth"
+        self.model = torch.load(model_source, map_location=device, weights_only=False)
         self.model.eval()
 
         # torch.save(self.model, "model/model.pth")
@@ -83,10 +88,25 @@ class GlobalModel():
         return True
     
     def saveModelForMobileInterpreter(self):
-        mobile_model = torch.jit.script(torch.load(f'model/model.pth', map_location=torch.device('cpu'), weights_only=False))
+        mobile_model = torch.jit.script(self.model)
         optimized_mobile_model = optimize_for_mobile(mobile_model)
         
-        optimized_mobile_model._save_for_lite_interpreter(f'model/global_model.ptl')
+        if self.s3_service is None :
+            optimized_mobile_model._save_for_lite_interpreter(f'model/global_model.ptl')
+        else :
+            try:
+                buffer = io.BytesIO()
+                optimized_mobile_model._save_for_lite_interpreter(buffer)
+                buffer.seek(0)
+                self.s3_client.upload_fileobj(
+                    buffer, 
+                    self.s3_service.bucket_name, 
+                    "models/global_model.ptl",
+                    ExtraArgs={"ContentType": "application/octet-stream"}
+                )
+            except Exception as e:
+                print(f"❌ Gagal mengonversi atau mengunggah model: {e}")
+                
 
     def saveClassifierParams(self):
         mobile_state_dict = self.model.state_dict()

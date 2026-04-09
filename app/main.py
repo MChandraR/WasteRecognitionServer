@@ -7,6 +7,7 @@ from app.services.MongoDBServices import MongoDBService
 from app.services.GoogleCloudService import GoogleCloudService
 from app.api.error import setupErroorHandlers
 from app.models.GlobalModel import GlobalModel   
+from app.services.S3_service import S3Service
 from dotenv import load_dotenv
 import os
 
@@ -27,9 +28,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application starting up: initializing resources (e.g., database connections)...")
-    mongo_service = MongoDBService() 
-    global_model = GlobalModel()
     load_dotenv()  # Load environment variables from .env file
+
+    mongo_service = MongoDBService() 
+    bucket = os.getenv("AWS_BUCKET")
+    s3_service = S3Service(aws_access_key=os.getenv("AWS_ACCESS_KEY"), aws_secret_key=os.getenv("AWS_SECRET_ACCESS_KEY"), region_name=os.getenv("AWS_REGION_NAME"))
+    global_model = GlobalModel(s3_service=s3_service)
     # Pastikan di dalam MongoDBService ada logic untuk connect ke DB
     app.state.google_cloud_service = GoogleCloudService(
         client_id=os.getenv("GCP_CLIENT_ID"),
@@ -37,6 +41,8 @@ async def lifespan(app: FastAPI):
         refresh_token=os.getenv("REFRESH_TOKEN"),
         folder_id=os.getenv("DRIVE_FOLDER_ID")
     )
+
+    app.state.s3_service = s3_service
     # SIMPAN KE STATE
     app.state.mongo_service = mongo_service 
     app.state.global_model = global_model
