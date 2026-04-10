@@ -25,13 +25,13 @@ FileStreamRoute(router)
 UserRoute(router)
 TrainingRoute(router)
 
-@router.get("/{path_name:path}")
-async def catch_all(request: Request, path_name: str):
-    return {
-        "message": "Debug Routing",
-        "path_param_received": path_name,
-        "full_url": str(request.url),
-        "base_url": str(request.base_url),
-        "root_path": request.scope.get("root_path"),
-        "headers": dict(request.headers)
-    }
+# @router.get("/{path_name:path}")
+# async def catch_all(request: Request, path_name: str):
+#     return {
+#         "message": "Debug Routing",
+#         "path_param_received": path_name,
+#         "full_url": str(request.url),
+#         "base_url": str(request.base_url),
+#         "root_path": request.scope.get("root_path"),
+#         "headers": dict(request.headers)
+#     }

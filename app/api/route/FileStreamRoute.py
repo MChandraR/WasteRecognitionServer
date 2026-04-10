@@ -9,7 +9,7 @@ from app.services.DatasetService import DatasetService
 from app.core.dependencies import getDatasetService
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-bearer = HTTPBearer()
+bearer = HTTPBearer(auto_error=False)
 
 def FileStreamRoute(router: APIRouter): 
     @router.post("/api/dataset")

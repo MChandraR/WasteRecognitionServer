@@ -1,4 +1,5 @@
 from app.services.MongoDBServices import MongoDBService
+from app.models.domain.UserModel import UserModel
 
 class UserRepository:
     def __init__(self, mongoDBService : MongoDBService):
@@ -14,9 +15,5 @@ class UserRepository:
     def fetchByField(self, field: str, value: str):
         return self.database.find_one({ field : value})
         
-    def createUser(self, username: str, password: str):
-        user = {
-            "username": username,
-            "password": password
-        }
-        self.database.insert_one(user)
+    def createUser(self, userData : UserModel):
+        self.database.insert_one(userData)

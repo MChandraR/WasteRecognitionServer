@@ -4,6 +4,7 @@ from app.helper.UserError import InvalidCredentialsError, UserAlreadyExistsError
 from app.services.SessionService import SessionService
 from app.core.security import hash_password
 from app.utils.DataUtil import pydantic_dict
+from app.models.domain.UserModel import UserModel
 
 class UserService():
     def __init__(self, userRepository: UserRepository):
@@ -28,10 +29,11 @@ class UserService():
             userData["token"] = newSession["token"] 
             userData["expiresAt"] = newSession["expires_at"]
             return userData
-        raise InvalidCredentialsError("Invalid username or password")
+        return None
     
-    async def register(self, username: str, password: str):
-        userData = self.userRepository.fetchByField("username", username)
-        if userData:
-            raise UserAlreadyExistsError("User already exists")
-        self.userRepository.createUser(username, hash_password(password))
+    async def registerNewUser(self, userData: UserModel) -> bool:
+        isUserAlreadyExits = self.userRepository.fetchByField("username", userData.username)
+        if isUserAlreadyExits:  return False
+        userData.password = hash_password(userData.password)
+        self.userRepository.createUser(userData.dict())
+        return True

@@ -3,8 +3,9 @@ from app.controller.UserController import UserController
 from app.core.dependencies import getUserService
 from app.services import UserService
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Response
 
-auth = HTTPBearer()
+auth = HTTPBearer(auto_error=False)
 
 def UserRoute(router):
     @router.get("/api/users")

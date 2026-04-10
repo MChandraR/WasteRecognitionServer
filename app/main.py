@@ -50,7 +50,7 @@ try:
             s3_service = S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"))
             print(">>> [LIFESPAN] S3Service initialized.")
 
-            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=s3_service)
+            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=None)
             print(">>> [LIFESPAN] GlobalModel initialized.")
 
             app.state.google_cloud_service = GoogleCloudService(
