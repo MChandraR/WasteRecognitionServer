@@ -9,9 +9,6 @@ auth = HTTPBearer(auto_error=False)
 
 def UserRoute(router):
     @router.get("/api/users")
-    async def get_user_info(service: UserService = Depends(getUserService)):
-        return await UserController.getUsersInformation(service)
+    async def get_user_info(response : Response, service: UserService = Depends(getUserService)):
+        return await UserController.getUsersInformation(service, response)
     
-    @router.get("/api/user/eligibility")
-    async def get_current_user_info(auth: HTTPAuthorizationCredentials = Depends(auth), service: UserService = Depends(getUserService)):
-        return await UserController.getCurrentUserEligibility(auth=auth, service=service)

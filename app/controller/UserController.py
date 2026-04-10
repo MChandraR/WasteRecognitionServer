@@ -11,7 +11,7 @@ from fastapi import Response, status
 
 class UserController:
     @staticmethod
-    async def getUsersInformation(userService: UserService)->ResponseBody[UsersInformation]:
+    async def getUsersInformation(userService: UserService, response : Response)->ResponseBody[UsersInformation]:
         total_users = await userService.getUsersInfo()
         print("Total users:", total_users)
         return ResponseBody[UsersInformation](
