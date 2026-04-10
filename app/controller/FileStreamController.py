@@ -1,17 +1,30 @@
-from fastapi import UploadFile, File
+from fastapi import UploadFile, Response, status
 from app.services.GoogleDriveService import GoogleDriveService
 from app.services.DatasetService import DatasetService
-from app.core.auth import verify_jwt_access_token
+from app.core.auth import verify_jwt_access_token, decode_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from app.models.api_response.ResponseBody import ResponseBody
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 
 bearer = HTTPBearer()
 
 class FileStreamController:
     @staticmethod
-    async def upload_file(auth:HTTPAuthorizationCredentials, uploadFile: UploadFile, datasetService: DatasetService):
+    async def upload_file(response : Response, auth:HTTPAuthorizationCredentials, uploadFile: UploadFile, datasetService: DatasetService, globalModelInfoService : GlobalModelInfoService):
         verify_jwt_access_token(auth)
+        user_id = decode_jwt_access_token(auth.credentials)
+        response.status_code = 200
         try:
-            result = await datasetService.upload_dataset_to_drive(uploadFile)
-            return {"message": "File uploaded successfully", "result": result}
+            result = await datasetService.upload_dataset_to_s3(uploadFile.file,f"{user_id}-{uploadFile.filename}", globalModelInforService=globalModelInfoService)
+            print(response.status_code)
+            return ResponseBody(
+                status=response.status_code,
+                message="Berhasil menggunggah dataset ke cloud"
+            )
         except Exception as e:
-            raise Exception(f"Failed to upload file: {str(e)}")
+            response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+            return ResponseBody(
+                status=response.status_code,
+                message=str(e)
+            )
+        

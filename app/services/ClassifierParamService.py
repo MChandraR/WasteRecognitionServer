@@ -15,7 +15,7 @@ class ClassifierParamService:
         return  ClassifierParamModel(
             weights=latestClassifierParam["weights"],
             bias=latestClassifierParam["bias"]
-        )
+        ) if latestClassifierParam else None
     
     async def createNewClassifierParam(self, newParam : ClassifierParamModel) -> str:
         newParam = self.repository.create(newParam=newParam.dict())

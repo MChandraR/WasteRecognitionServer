@@ -4,7 +4,7 @@ from app.controller.TrainingSessionController import TrainingSessionController
 from app.services import TrainingSessionService
 from app.core.dependencies import getTrainingSessionService
 
-auth = HTTPBearer()
+auth = HTTPBearer(auto_error=False)
 
 def TrainingRoute(router):
     @router.get("/api/training")

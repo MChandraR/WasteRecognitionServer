@@ -14,9 +14,10 @@ class UserController:
     async def getUsersInformation(userService: UserService, response : Response)->ResponseBody[UsersInformation]:
         total_users = await userService.getUsersInfo()
         print("Total users:", total_users)
+        response.status_code = status.HTTP_200_OK if total_users else status.HTTP_404_NOT_FOUND
         return ResponseBody[UsersInformation](
-            status=200,
-            message="Users information retrieved successfully",
+            status=response.status_code,
+            message="Users information retrieved successfully" if total_users else "Gagal mendapatkan data user",
             data=UsersInformation(total_users=total_users)
         )
 
@@ -44,7 +45,7 @@ class UserController:
             is_assigned=data.is_assigned,
             email=data.email
         ))
-        response.status_code = status.HTTP_200_OK if registration else status.HTTP_409_CONFLICT
+        response.status_code = status.HTTP_201_CREATED if registration else status.HTTP_409_CONFLICT
         return ResponseBody(
             status= response.status_code,
             message= "Berhasil membuat data user baru !" if registration else "Gagal membuat pengguna baru, username sudah digunakan!"

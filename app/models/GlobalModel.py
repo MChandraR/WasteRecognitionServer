@@ -71,15 +71,16 @@ class GlobalModel():
             torch.save(self.model, buffer)
             self.s3_service.upload_obj(buffer=buffer , bucket=self.s3_service.bucket_name, object_name=object_name)
 
-    async def saveClassifierParams(self):
+    async def saveClassifierParams(self) -> bool:
         mobile_state_dict = self.model.state_dict()
 
         mobile_weights = mobile_state_dict["classifier.1.weight"].tolist()
         mobile_bias = mobile_state_dict["classifier.1.bias"].tolist()
 
-        await self.classifierParamService.createNewClassifierParam(
+        savedClassifier = await self.classifierParamService.createNewClassifierParam(
             ClassifierParamModel(weights=mobile_weights, bias=mobile_bias)
         )
+        return savedClassifier is not None
 
 
     def saveBackboneModel(self):
@@ -153,20 +154,10 @@ class GlobalModel():
         final_accuracy = total_accuracy / count if count > 0 else 0.0
         cm = confusion_matrix(all_targets, all_preds)
         
-        plt.figure(figsize=(10, 8))
-        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
-        plt.title('Confusion Matrix Evaluasi Model')
-        plt.ylabel('Label Asli (True Label)')
-        plt.xlabel('Prediksi Model (Predicted Label)')
-        plt.tight_layout()
-        
-        # Simpan gambar atau tampilkan langsung
-        plt.savefig('confusion_matrix.png') 
-        
         return {
             "accuracy": final_accuracy,
-            "confusion_matrix": cm.tolist(), # Opsional: kembalikan sebagai list jika butuh datanya
-            "timestamp": get_current_timestamp() # Asumsi fungsi ini sudah Anda definisikan sebelumnya
+            "confusion_matrix": cm.tolist(), 
+            "timestamp": get_current_timestamp() 
         }
         
 

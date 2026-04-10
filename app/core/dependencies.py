@@ -49,7 +49,7 @@ def getGlobalModelInfoService(request : Request):
 
 def getDatasetService(request : Request):
     google_cloud_service = request.app.state.google_cloud_service
-    return DatasetService(google_cloud_service= google_cloud_service)
+    return DatasetService(google_cloud_service= google_cloud_service, s3_service=request.app.state.s3_service)
 
 def getTrainingSessionService(request : Request):
     mongo_service = getMongoDBService(request)

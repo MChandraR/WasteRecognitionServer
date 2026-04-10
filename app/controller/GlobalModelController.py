@@ -1,13 +1,13 @@
 import os
-from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse
 import io, base64, torch
+from fastapi import status
+from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
 from app.models.WeightUpdateModel import WeightUpdateModel
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
-import json
 from app.core.auth import verify_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.exceptions import HTTPException
@@ -17,6 +17,7 @@ from app.models.domain.ModelEvaluation import ModelEvaluation
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.ClassifierParamService import ClassifierParamService
+from app.models.RawWeightModel import RawWeightModel
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -33,26 +34,35 @@ class GlobalModelController:
 
     #Fungsi for donwload classifier weights and bias
     @staticmethod
-    async def getCurrentWeightForClient(classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
+    async def getCurrentWeightForClient(response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)
         classifierParams = await classifierParamService.getLatestClassifierParam()
+        response.status_code = status.HTTP_200_OK if classifierParams else status.HTTP_400_BAD_REQUEST
         return ResponseBody[ClassifierParamModel](
-            status=200,
-            message="Berhasil",
+            status=response.status_code,
+            message="Berhasil mendapatkan Classifier parameter " if classifierParams else "Gagal mendapatkan data classifier param",
             data=classifierParams
         )
     
-    async def get_list_weight(globalModelService :  GlobalModelService):
-        return await globalModelService.getAllWeights()
+    async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth=auth)
+        all_weights = await globalModelService.getAllWeights()
+        response.status_code = status.HTTP_200_OK if all_weights else status.HTTP_400_BAD_REQUEST
+        return ResponseBody[list[RawWeightModel]](
+            status=response.status_code,
+            message="Berhasil mengambil data weights" if all_weights else "Gagal mendapatkan data bobot",
+            data=all_weights
+        )
 
     @staticmethod
-    async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
+    async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
         userId = verify_jwt_access_token(auth)
        
-        status, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
+        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
+        response.status_code = status_code
 
         return ResponseBody[GlobalModelInfoModel](
-            status=200,
+            status=response.status_code,
             message=message,
             data=None
         )
@@ -91,12 +101,16 @@ class GlobalModelController:
        
     
     @staticmethod
-    async def updateGlobalModel(globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel):
-        updatedEntry = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
-        return updatedEntry
-
+    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel):
+        status_code, message = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
+        response.status_code = status_code
+        return ResponseBody(
+            status=response.status_code,
+            message=message
+        )
+    
     @staticmethod
-    async def evaluateModel(globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
+    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
         evaluationResult = globalModel.evaluateModel()
         globalModelnfo = await globalModelInfoService.getModelInfo()
         await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
@@ -107,7 +121,11 @@ class GlobalModelController:
             accuracy=str(evaluationResult["accuracy"]),
             last_updated=str(evaluationResult["timestamp"] )
         ))
-        return evaluationResult
+        response.status_code = status.HTTP_200_OK if evaluationResult else status.HTTP_500_INTERNAL_SERVER_ERROR
+        return ResponseBody(
+            status=response.status_code,
+            message="Berhasil melakukan evaluasi model" if evaluationResult else "Gagal melakukan evaluasi model di server."
+        )
     
     @staticmethod
     async def saveClassifierParamFromGlobalModel(globalModel : GlobalModel, auth : HTTPAuthorizationCredentials):
@@ -119,36 +137,39 @@ class GlobalModelController:
         )
     
     @staticmethod
-    async def getBackboneModelDownloadURL(globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
+    async def getBackboneModelDownloadURL(response : Response, globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)  
         
         if globalModel.s3_service:
             try:
                 key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
                 
-                # 1. Buat Pre-signed URL (Hanya valid selama 3600 detik / 1 jam)
                 presigned_url = globalModel.s3_service.s3_client.generate_presigned_url(
                     ClientMethod='get_object',
                     Params={
                         'Bucket': globalModel.s3_service.bucket_name,
                         'Key': key_name,
-                        # Memaksa browser untuk download file dengan nama ini
                         'ResponseContentDisposition': 'attachment; filename=backbone.ptl' 
                     },
                     ExpiresIn=3600
                 )
-                
-                # 2. Redirect klien langsung ke S3
-                # Klien (misal: aplikasi mobile) akan otomatis mengikuti redirect ini dan mendownload langsung dari S3
+
                 return RedirectResponse(url=presigned_url)
                 
             except Exception as e:
-                return {"error": f"Failed to generate download link: {str(e)}"}
+                response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+                ResponseBody(
+                    status=response.status_code,
+                    message=f"Tidak bisa mendapatkan file url untuk ${key_name}"
+                )
         
-        # Fallback jika S3 Service tidak ada (misal jalan di local)
         file_path = "model/global_model.ptl" if modelType == "global" else "model/backbone.ptl"
         if not os.path.exists(file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+            response.status_code = status.HTTP_404_NOT_FOUND
+            ResponseBody(
+                status=response.status_code,
+                message=f"Tidak bisa mendapatkan file url untuk ${key_name}"
+            )
 
         return FileResponse(
             path=file_path, 

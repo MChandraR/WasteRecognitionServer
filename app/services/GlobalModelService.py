@@ -22,13 +22,14 @@ class GlobalModelService:
     async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService) :
         isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
         print("Is there a pending session for user?", isSessionPendingForUser)
+
         if isSessionPendingForUser == True:
-            return False, "User already has a pending training session. Please wait until it is processed before submitting new weights."
+            return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights."
         else:
             try:
                 newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
                 print(userId)
-                await trainingSessionService.createTrainingSession({
+                newWeight =  await trainingSessionService.createTrainingSession({
                     "user_id":  userId["user_id"],
                     "weight_id": newWeightEntry["id"], 
                     "num_data" : param.num_sample,
@@ -39,12 +40,13 @@ class GlobalModelService:
                     "status": "pending"
                     }
                 )
+                if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry."
             except Exception as e:
                 print("Error adding updated weight to queue:", str(e))
-                return False, "Failed to add updated weight to queue due to an internal error."
-        return True, "Weights added to queue successfully."
+                return 500, "Failed to add updated weight to queue due to an internal error."
+        return 201, "Weights added to queue successfully."
         
-    async def getAllWeights(self) -> RawWeightModel:
+    async def getAllWeights(self) -> list[RawWeightModel]:
         weightDataList = await self.globalWeightRepository.fetchAll()
 
         mapped_result = [
@@ -77,9 +79,8 @@ class GlobalModelService:
         weightList =  mongo_to_dict( self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}}).to_list())
        
         if not weightList:
-            raise InvalidGlobalModelParamError("No weight data available to update the global model.")
+            return 400,"No weight data available to update the global model."
 
-        
         mapped_weightList = [
             {
                 "weights": decode_weights_2d(item["weights"], 6, 1280),
@@ -99,7 +100,5 @@ class GlobalModelService:
         #globalModel.saveTorchModel(object_name =f"models/model.pth")
         await globalModelInfoService.updateModelInfo(globalModelnfo)
 
-        return {
-            "result": "Global model updated successfully" if True else "Failed to update global model"
-        }
+        return 200, "Berhasil mengupdate model global"
         

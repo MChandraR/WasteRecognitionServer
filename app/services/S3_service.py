@@ -48,6 +48,7 @@ class S3Service:
         
     
     def upload_obj(self, buffer, bucket, object_name):
+        if bucket is None : bucket = self.bucket_name
         try:
             buffer.seek(0)
             
