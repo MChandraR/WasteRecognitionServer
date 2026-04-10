@@ -1,19 +1,29 @@
 import boto3
 from botocore.exceptions import NoCredentialsError, ClientError
 import io
+from botocore.client import Config
 
 class S3Service:
     def __init__(self, aws_access_key, aws_secret_key, region_name='us-east-1', bucket_name = "waste-recognition-bucket"):
         """
         Inisialisasi koneksi S3 menggunakan kredensial eksplisit.
         """
-        self.bucket_name = bucket_name
-        self.s3_client = boto3.client(
-            's3',
-            aws_access_key_id=aws_access_key,
-            aws_secret_access_key=aws_secret_key,
+        my_config = Config(
+            signature_version='s3v4',
             region_name=region_name
         )
+        self.bucket_name = bucket_name
+        if aws_access_key and aws_secret_key:
+            self.s3_client = boto3.client(
+                's3',
+                aws_access_key_id=aws_access_key,
+                aws_secret_access_key=aws_secret_key,
+                region_name=region_name,
+                config=my_config
+            )
+        else :
+            print("Akses key dan secret tidak. tersedia")
+            self.s3_client = boto3.client("s3", config = my_config)
 
     def upload_file(self, file_name, bucket, object_name=None):
         """
@@ -34,6 +44,23 @@ class S3Service:
             return False
         except ClientError as e:
             print(f"❌ Terjadi kesalahan: {e}")
+            return False
+        
+    
+    def upload_obj(self, buffer, bucket, object_name):
+        try:
+            buffer.seek(0)
+            
+            self.s3_client.upload_fileobj(
+                buffer, 
+                bucket, 
+                object_name,
+                ExtraArgs={"ContentType": "application/octet-stream"}
+            )
+            print(f"✅ Model berhasil diunggah ke s3://{bucket}/{object_name}")
+            return True
+        except Exception as e:
+            print(f"❌ Gagal upload model ke S3: {e}")
             return False
 
     def download_file(self, bucket, object_name, file_name):
@@ -60,3 +87,4 @@ class S3Service:
         except Exception as e:
             print(f"❌ Gagal mengambil model: {e}")
             return None
+        

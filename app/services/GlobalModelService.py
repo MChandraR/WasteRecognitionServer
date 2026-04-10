@@ -95,6 +95,8 @@ class GlobalModelService:
         globalModelnfo = await globalModelInfoService.getModelInfo()
         version = int(globalModelnfo["model_version"].split(".")[0]) + 1
         globalModelnfo["model_version"] = f"{version}.0.0"
+        globalModel.saveTorchModel(object_name=f"models/v{version}/model.pth")
+        #globalModel.saveTorchModel(object_name =f"models/model.pth")
         await globalModelInfoService.updateModelInfo(globalModelnfo)
 
         return {

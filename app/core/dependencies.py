@@ -15,6 +15,7 @@ from app.services.GoogleCloudService import GoogleCloudService
 from app.services.DatasetService import DatasetService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.S3_service import S3Service
+from app.services.ClassifierParamService import ClassifierParamService
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
@@ -63,3 +64,6 @@ def getModelEvaluationService(request: Request)->ModelEvaluationService:
     mongo_service = getMongoDBService(request)
     modelEvaluationRepository = ModelEvaluationRepository(mongoDBService=mongo_service)
     return ModelEvaluationService(modelEvaluationRepository=modelEvaluationRepository)
+
+def getClassifierParamService(request:Request):
+    return request.app.state.classifier_param_service

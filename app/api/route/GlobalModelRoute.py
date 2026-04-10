@@ -7,24 +7,31 @@ from app.core.dependencies import getGlobalModelService, getTrainingSessionServi
 from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.core.dependencies import getGlobalModelInfoService
 from app.core.dependencies import getGlobalModel
+from app.core.dependencies import getClassifierParamService
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Depends
 from app.core.dependencies import getModelEvaluationService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
+from app.services.ClassifierParamService import ClassifierParamService
 
 security = HTTPBearer(auto_error=False)
 
 def GlobalModelRoute(router):
     #Route for efficientnet backbone download
     @router.get("/api/model/download")
-    async def download_global_model(model : str = "global", auth : HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.donwloadGlobalModel(modelType=model, auth=auth)
+    async def download_global_model(model : str = "global", globalModel : GlobalModel = Depends(getGlobalModel), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.getBackboneModelDownloadURL( globalModel=globalModel, modelType=model, auth=auth)
+    
+    @router.get("/api/model/classifier/save_param")
+    async def save_classifier_param(globalModel : GlobalModel = Depends(getGlobalModel), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.saveClassifierParamFromGlobalModel(globalModel=globalModel, auth=auth)
+
     #Route for global model weight (classifier) download
     @router.get("/api/model/weight")
-    async def get_current_weight(auth : HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.getCurrentWeightForClient(auth=auth)
+    async def get_current_weight(classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.getCurrentWeightForClient(classifierParamService = classifierParamSerivce, auth=auth)
 
     @router.post("/api/model/weight")
     async def update_param(data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService), trainingService : TrainingSessionService = Depends(getTrainingSessionService), auth : HTTPAuthorizationCredentials = Depends(security) ):
