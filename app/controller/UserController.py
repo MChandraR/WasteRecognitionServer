@@ -5,11 +5,24 @@ from app.models.api_response.LoginResponseModel import LoginResponseModel
 from app.models.api_request.RegisterRequestModel import RegisterRequestModel
 from app.models.api_response.UsersInformation import UsersInformation
 from app.models.domain.UserModel import UserModel
+from app.models.api_response.UserResponse import UserResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from app.core.auth import verify_jwt_access_token, decode_jwt_access_token
 from fastapi import Response, status
 
 class UserController:
+    @staticmethod
+    async def getAllUserData(response : Response, auth : HTTPAuthorizationCredentials, userService : UserService):
+        verify_jwt_access_token(auth)
+        user_data = await userService.getAllUser()
+        print(user_data[0])
+        response.status_code = status.HTTP_200_OK if user_data else status.HTTP_500_INTERNAL_SERVER_ERROR
+        return ResponseBody[list[UserResponse]](
+            status=response.status_code,
+            message="Berhasil mendapatkan data pengguna" if user_data else "Gagal menadpatkan data pengguna.",
+            data = user_data
+        )
+
     @staticmethod
     async def getUsersInformation(userService: UserService, response : Response)->ResponseBody[UsersInformation]:
         total_users = await userService.getUsersInfo()

@@ -8,3 +8,6 @@ class ModelEvaluationRepository:
 
     def create(self, model_evaluation : ModelEvaluation):
         self.database.insert_one(model_evaluation.model_dump())
+
+    def get(self):
+        return self.database.find()

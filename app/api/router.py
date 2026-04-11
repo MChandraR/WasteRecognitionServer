@@ -8,7 +8,7 @@ from app.api.route.AuthRoute import AuthRoute
 from app.api.route.UserRoute import UserRoute
 from app.api.route.TrainingRoute import TrainingRoute
 from app.api.route.FileStreamRoute import FileStreamRoute
-from fastapi import Request
+from app.api.route.ModelEvaluationRoute import ModelEvaluationRoute
 
 router = APIRouter()
 
@@ -24,6 +24,7 @@ AuthRoute(router)
 FileStreamRoute(router)
 UserRoute(router)
 TrainingRoute(router)
+ModelEvaluationRoute(router)
 
 # @router.get("/{path_name:path}")
 # async def catch_all(request: Request, path_name: str):

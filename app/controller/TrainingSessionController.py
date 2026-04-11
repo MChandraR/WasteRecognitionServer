@@ -5,9 +5,13 @@ from fastapi.security import HTTPAuthorizationCredentials
 from app.core import auth
 from app.models.api_response.TrainingStatusResponseModel import TrainingStatusResponseModel
 from app.models.api_response.ResponseBody import ResponseBody
+from app.models.api_response.TotalTrainingSessionCountModel import TotalTrainingSessionCountModel
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.services.TrainingSessionService import TrainingSessionService
-from app.core.auth import decode_jwt_access_token
+from app.models.domain.TrainingLabelCount import TrainingLabelCount
+from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
+from app.core.auth import decode_jwt_access_token,verify_jwt_access_token
+from fastapi import Response, status
 
 class TrainingSessionController:
     @staticmethod
@@ -28,4 +32,33 @@ class TrainingSessionController:
             status=200,
             message="Successfully retrieved training session status",
             data=TrainingStatusResponseModel(isopen=not isTrainingOpenforClient)
+        )
+    
+    @staticmethod
+    async def getDistributedTrainingLabel( response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+        verify_jwt_access_token(auth)
+        distributedTraininglabel = await trainingSessionService.getDistributedLabelFromTraining()
+
+        response.status_code = status.HTTP_200_OK if distributedTraininglabel else  status.HTTP_400_BAD_REQUEST 
+
+        return ResponseBody[TrainingLabelCount](
+            status=response.status_code,
+            message="Berhasil mendapatkan data",
+            data=distributedTraininglabel
+        )
+    
+    @staticmethod
+    async def getTotalCountOfTrainingSession(response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+        verify_jwt_access_token(auth)
+
+        totalTrainingCount : TotalTrainingCountModel = await trainingSessionService.getTotalCountOfTrainingSessionBasedOnStatus()
+
+        response.status_code = status.HTTP_200_OK if totalTrainingCount else status.HTTP_500_INTERNAL_SERVER_ERROR
+        return ResponseBody[TotalTrainingSessionCountModel](
+            status=response.status_code,
+            message="Berhasil mendapatkan total training session " if totalTrainingCount else "Gagal mendapatkan total trainign session",
+            data=TotalTrainingSessionCountModel(
+                total_pending=totalTrainingCount.total_pending,
+                total_trained=totalTrainingCount.total_trained
+            )
         )

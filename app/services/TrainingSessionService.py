@@ -4,6 +4,8 @@ from bson import ObjectId
 
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
+from app.models.domain.TrainingLabelCount import TrainingLabelCount
+from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
 from app.utils.DataUtil import mongo_to_dict
 
 class TrainingSessionService:
@@ -12,6 +14,26 @@ class TrainingSessionService:
 
     async def createTrainingSession(self, sessionData: TrainingSessionModel):
         return  self.training_repository.create(sessionData)
+    
+    async def getTotalCountOfTrainingSessionBasedOnStatus(self) -> TotalTrainingCountModel:
+        totalTrainingCount = self.training_repository.agregate([
+            {
+                "$group": {
+                    "_id": None,
+                    "total_pending": {
+                        "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
+                    },
+                    "total_trained": {
+                        "$sum": {"$cond": [{"$eq": ["$status", "trained"]}, 1, 0]}
+                    }
+                }
+            }
+        ]).to_list()
+
+        return TotalTrainingCountModel(
+            total_pending=totalTrainingCount[0]["total_pending"],
+            total_trained=totalTrainingCount[0]["total_trained"]
+        )
     
     async def fetchIdOfPendingSession(self) -> TrainingSessionModel:
         # Hanya ambil field weight_id supaya bisa mencocokkan global_weights._id
@@ -51,3 +73,14 @@ class TrainingSessionService:
                 created_at=str(session["created_at"])
             ) for session in
             mongo_to_dict(trainingSessionList) ]
+    
+    async def getDistributedLabelFromTraining(self) -> TrainingLabelCount:
+        distributedLabelCount = self.training_repository.fetchByQueryandField( { "status" : "trained"}, { "label_count" : 1}).to_list()
+        matrix = [ data["label_count"] for data in distributedLabelCount]
+
+        distributedLabel = [sum(labelList) for labelList in zip(*matrix)]
+        print(distributedLabel)
+
+        return TrainingLabelCount(
+            label_count=distributedLabel
+        )

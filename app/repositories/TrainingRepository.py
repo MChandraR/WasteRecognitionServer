@@ -10,6 +10,9 @@ class TrainingRepository:
         result = self.database.insert_one(sessionData)
         return result
     
+    def agregate(self, query):
+        return  self.database.aggregate(query)
+    
     def fetchByField(self, field: str, value: str):
         return self.database.find({ field : value})
     

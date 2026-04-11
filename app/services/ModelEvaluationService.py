@@ -17,3 +17,9 @@ class ModelEvaluationService:
             confusion_matrix=matrix
         ))
         return newEvaluation
+    
+    async def getAllModelEvaluationData(self)->list[ModelEvaluation]:
+        modelEvaluationData = self.modelEvaluationRepository.get()
+        print(modelEvaluationData)
+
+        return modelEvaluationData

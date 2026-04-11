@@ -5,6 +5,7 @@ from app.services.SessionService import SessionService
 from app.core.security import hash_password
 from app.utils.DataUtil import pydantic_dict
 from app.models.domain.UserModel import UserModel
+from bson import ObjectId
 
 class UserService():
     def __init__(self, userRepository: UserRepository):
@@ -15,8 +16,11 @@ class UserService():
         userCount = self.userRepository.countUsers()
         return userCount
 
-    async def getAllUser(self):
-        return self.userRepository.fetchAll()
+    async def getAllUser(self) -> list[UserModel]:
+        userData = self.userRepository.fetchAll().to_list()
+        return [
+            {**x, "id": str(x["_id"])} for x in userData
+        ]
     
     async def fetchUserByUsername(self, username: str):
         return self.userRepository.fetchByField("username", username)
