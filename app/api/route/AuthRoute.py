@@ -14,6 +14,6 @@ def AuthRoute(router):
     async def login(data: LoginRequestModel, response : Response,  service: UserService = Depends(getUserService), sessionService: SessionService = Depends(getSessionService)):
         return await UserController.login(data, service, sessionService, response)
     
-    @router.post("/api/register")
+    @router.post("/api/auth/register")
     async def register(data: RegisterRequestModel, response : Response, service: UserService = Depends(getUserService), auth : HTTPAuthorizationCredentials = Depends(auth)):
         return await UserController.register(data, service, auth, response)
