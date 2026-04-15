@@ -1,7 +1,7 @@
 from typing import List
 
 from bson import ObjectId
-
+import datetime
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
@@ -58,8 +58,11 @@ class TrainingSessionService:
         has_pending = len(trainingSessionList) > 0
         return has_pending
     
-    async def getTrainingSessionForUser(self, user_id: str, user_role : str) -> List[TrainingSessionModel]:
-        trainingSessionCursor = self.training_repository.fetchAll() if user_role == "admin" else  self.training_repository.fetchByField("user_id", user_id)
+    async def getTrainingSessionForUser(self, user_id: str, user_role : str, status : str) -> List[TrainingSessionModel]:
+        query = {}
+        if status and status != "" : query["status"] = status
+        if user_id and user_id != "" and  user_role != "admin" : query["user_id"] = user_id
+        trainingSessionCursor = self.training_repository.fetchByQuery(query=query)
         trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
         return [ 
             TrainingSessionModel(
@@ -74,6 +77,66 @@ class TrainingSessionService:
                 created_at=str(session["created_at"])
             ) for session in
             mongo_to_dict(trainingSessionList) ]
+    
+    async def getTrainingProgress(self):
+        pipeline = [
+             {
+                "$match" : {
+                    "status" : "pending"
+                }
+            },
+            {
+                "$addFields": {
+                    "user_id_obj": { "$toObjectId": "$user_id" }
+                }
+            },
+            {
+                "$lookup" : {
+                    "from" : "users",
+                    "localField" : "user_id_obj",
+                    "foreignField" : "_id",
+                    "as" : "user_info"
+                }
+            },
+            {
+                "$unwind" : {
+                    "path" : "$user_info",
+                    "preserveNullAndEmptyArrays" : True,
+                }
+            },
+            {
+                "$match" : {
+                    "user_info.is_assigned" : True
+                }
+            },
+            {
+                "$project" : {
+                    "_id" : 1,
+                    "weight_id" : 1,
+                    "num_data" : 1,
+                    "label_count" : 1,
+                    "average_loss" : 1,
+                    "loss" : 1,
+                    "status" : 1,
+                    "user_id" : 1,
+                    "session_id" : 1,
+                    "created_at" : 1
+                },
+            },
+            
+            
+        ]
+        trainingProgress = self.training_repository.agregate(pipeline).to_list()
+        trainingProgress = [
+            {   
+                **data,
+                "session_id" : str(data["_id"]),
+                "_id" : "",
+                "created_at" : data["created_at"].strftime("%d-%m-%Y %H:%M:%S")
+            }
+            for data in trainingProgress
+        ]
+        return trainingProgress
     
     async def getDistributedLabelFromTraining(self) -> TrainingLabelCount:
         distributedLabelCount = self.training_repository.fetchByQueryandField( { "status" : "trained"}, { "label_count" : 1}).to_list()

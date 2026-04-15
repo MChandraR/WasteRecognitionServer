@@ -10,15 +10,16 @@ from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.services.TrainingSessionService import TrainingSessionService
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
 from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
+from app.models.api_response.TrainingSessionResponse import TrainingSessionResponse
 from app.core.auth import decode_jwt_access_token,verify_jwt_access_token
 from fastapi import Response, status
 
 class TrainingSessionController:
     @staticmethod
-    async def index(trainingService: TrainingSessionService, auth: HTTPAuthorizationCredentials = Depends(auth)) -> ResponseBody[TrainingSessionModel]:
+    async def index(response: Response, status : str, trainingService: TrainingSessionService, auth: HTTPAuthorizationCredentials = Depends(auth)) -> ResponseBody[TrainingSessionModel]:
         verify_jwt_access_token(auth)
         user_auth = decode_jwt_access_token(auth.credentials)
-        trainingSessionData = await trainingService.getTrainingSessionForUser(user_auth["user_id"],user_auth["role"])
+        trainingSessionData = await trainingService.getTrainingSessionForUser(user_auth["user_id"],user_auth["role"], status)
         return ResponseBody[List[TrainingSessionModel]](
             status=200,
             message="Successfully retrieved training session data",
@@ -62,4 +63,16 @@ class TrainingSessionController:
                 total_pending=totalTrainingCount.total_pending,
                 total_trained=totalTrainingCount.total_trained
             )
+        )
+    
+    @staticmethod
+    async def getTrainingProgressForAveraging(response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+        verify_jwt_access_token(auth)
+        trainingData = await trainingSessionService.getTrainingProgress()
+        response.status_code = 200
+        print(trainingData)
+        return ResponseBody[list[TrainingSessionResponse]](
+            status=response.status_code ,
+            message="Berhasil",
+            data=trainingData
         )

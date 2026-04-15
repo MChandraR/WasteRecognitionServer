@@ -18,6 +18,9 @@ class TrainingRepository:
     
     def fetchByField(self, field: str, value: str):
         return self.database.find({ field : value})
+
+    def fetchByQuery(self, query: dict):
+        return self.database.find(query)
     
     def fetchByQueryandField(self, query: dict, field: dict):
         return self.database.find(query, field)
