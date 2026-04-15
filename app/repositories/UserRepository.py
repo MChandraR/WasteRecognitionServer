@@ -1,3 +1,5 @@
+from bson import ObjectId
+
 from app.services.MongoDBServices import MongoDBService
 from app.models.domain.UserModel import UserModel
 
@@ -16,4 +18,12 @@ class UserRepository:
         return self.database.find_one({ field : value})
         
     def createUser(self, userData : UserModel):
+       
         self.database.insert_one(userData)
+
+    def updateUser(self, filter, data):
+       
+        self.database.update_one(filter, data)
+
+    def deleteUser(self, filter):
+        self.database.delete_one(filter=filter)

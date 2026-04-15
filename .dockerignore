@@ -16,6 +16,7 @@ __pycache__/
 
 # Environment variables (Sangat penting agar tidak bocor ke image)
 .env
+dataset/
 
 # IDE / Editor
 .vscode/

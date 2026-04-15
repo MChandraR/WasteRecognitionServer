@@ -4,6 +4,7 @@ from app.core.dependencies import getUserService
 from app.services import UserService
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi import Response
+from app.models.api_request.UserRequest import UserRequest
 
 auth = HTTPBearer(auto_error=False)
 
@@ -15,4 +16,12 @@ def UserRoute(router):
     @router.get("/api/users")
     async def get_user_info(response : Response, userService: UserService = Depends(getUserService), auth : HTTPAuthorizationCredentials = Depends(auth)):
         return await UserController.getAllUserData(response=response, auth=auth, userService=userService)
+    
+    @router.put("/api/users")
+    async def update_user_data(response : Response, userData : UserRequest, userService: UserService = Depends(getUserService), auth : HTTPAuthorizationCredentials = Depends(auth)):
+        return await UserController.updateUserData(response=response, userData=userData, userService=userService, auth=auth)
+    
+    @router.delete("/api/users")
+    async def update_user_data(response : Response, id : str, userService: UserService = Depends(getUserService), auth : HTTPAuthorizationCredentials = Depends(auth)):
+        return await UserController.deleteUserData(response=response, id=id, userService=userService, auth=auth)
     

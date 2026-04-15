@@ -12,7 +12,7 @@ class FileStreamController:
     @staticmethod
     async def upload_file(response : Response, auth:HTTPAuthorizationCredentials, uploadFile: UploadFile, datasetService: DatasetService, globalModelInfoService : GlobalModelInfoService):
         verify_jwt_access_token(auth)
-        user_id = decode_jwt_access_token(auth.credentials)
+        user_id = decode_jwt_access_token(auth.credentials)["user_id"]
         response.status_code = 200
         try:
             result = await datasetService.upload_dataset_to_s3(uploadFile.file,f"{user_id}-{uploadFile.filename}", globalModelInforService=globalModelInfoService)

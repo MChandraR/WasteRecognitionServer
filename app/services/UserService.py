@@ -4,7 +4,9 @@ from app.helper.UserError import InvalidCredentialsError, UserAlreadyExistsError
 from app.services.SessionService import SessionService
 from app.core.security import hash_password
 from app.utils.DataUtil import pydantic_dict
+from app.models.domain.ServiceResult import ServiceResult
 from app.models.domain.UserModel import UserModel
+from app.core.security import hash_password
 from bson import ObjectId
 
 class UserService():
@@ -16,11 +18,36 @@ class UserService():
         userCount = self.userRepository.countUsers()
         return userCount
 
+
     async def getAllUser(self) -> list[UserModel]:
         userData = self.userRepository.fetchAll().to_list()
         return [
-            {**x, "id": str(x["_id"])} for x in userData
+            UserModel(
+                id= str(x["_id"]),
+                username= x["username"],
+                password= "",
+                email=x["email"],
+                role=x["role"],
+                is_assigned= bool(x["is_assigned"])
+            ).dict() for x in userData
         ]
+    
+    async def updateUser(self, userData : UserModel) -> ServiceResult:
+        if userData.id == "" : return ServiceResult(status=400, message="ID Tidak ditemukan")
+        print(userData)
+        print("===========================================")
+        
+        filter_query = {"_id": ObjectId(userData.id)}
+        update_data = {}
+        if userData.username != "" : update_data["username"] = userData.username
+        if userData.password != "" : update_data["password"] = hash_password(userData.password)
+        if userData.email != "" : update_data["email"] = userData.email
+        if userData.role != "" : update_data["role"] = userData.role
+        if userData.is_assigned is not None  : update_data["is_assigned"] = bool(userData.is_assigned)
+
+        update_data = {"$set": update_data }
+        newUserData = self.userRepository.updateUser(filter_query, update_data)
+        return ServiceResult(status=200, message="Berhasil mengupdate data user", data=newUserData)
     
     async def fetchUserByUsername(self, username: str):
         return self.userRepository.fetchByField("username", username)
@@ -29,7 +56,7 @@ class UserService():
         userData = self.userRepository.fetchByField("username", username)
         userData = pydantic_dict(userData) if userData else None
         if userData and verify_password(password, userData["password"]):
-            newSession = await sessionService.createSession(userData["id"])
+            newSession = await sessionService.createSession(userData["id"], userData["role"])
             userData["token"] = newSession["token"] 
             userData["expiresAt"] = newSession["expires_at"]
             return userData
@@ -41,3 +68,15 @@ class UserService():
         userData.password = hash_password(userData.password)
         self.userRepository.createUser(userData.dict())
         return True
+    
+    async def deleteUserData(self, id : str):
+        if id is None or ObjectId(id) == "" :  return ServiceResult(status  = 400,message = "Id tidak valid")
+        
+        filter = { "_id" : ObjectId(id)}
+        self.userRepository.deleteUser(filter=filter)
+
+        return ServiceResult(
+            status=200,
+            message="Berhasil menghapus data pengguna !"
+        )
+       

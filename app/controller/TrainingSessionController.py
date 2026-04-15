@@ -16,8 +16,9 @@ from fastapi import Response, status
 class TrainingSessionController:
     @staticmethod
     async def index(trainingService: TrainingSessionService, auth: HTTPAuthorizationCredentials = Depends(auth)) -> ResponseBody[TrainingSessionModel]:
-        user_id = decode_jwt_access_token(auth.credentials)
-        trainingSessionData = await trainingService.getTrainingSessionForUser(user_id)
+        verify_jwt_access_token(auth)
+        user_auth = decode_jwt_access_token(auth.credentials)
+        trainingSessionData = await trainingService.getTrainingSessionForUser(user_auth["user_id"],user_auth["role"])
         return ResponseBody[List[TrainingSessionModel]](
             status=200,
             message="Successfully retrieved training session data",
@@ -26,7 +27,7 @@ class TrainingSessionController:
 
     @staticmethod
     async def isTrainingSessionOpen(trainingService: TrainingSessionService , query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth) ) -> ResponseBody[TrainingStatusResponseModel]:
-        user_id = decode_jwt_access_token(auth.credentials)
+        user_id = decode_jwt_access_token(auth.credentials)["user_id"]
         isTrainingOpenforClient = await trainingService.checkIfSessionPendingForUser(user_id)
         return ResponseBody[TrainingStatusResponseModel](
             status=200,

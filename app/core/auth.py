@@ -35,11 +35,15 @@ def decode_jwt_access_token(token: str):
         
         # Ambil user_id dari payload
         user_id: str = payload.get("user_id")
+        role: str = payload.get("role")
         
         if user_id is None:
             raise InvalidTokenError("Token tidak valid: user_id tidak ditemukan")
             
-        return user_id
+        return {
+            "user_id" :user_id,
+            "role" : role
+        }
 
     except jwt.ExpiredSignatureError:
         # Token sudah kadaluarsa (berdasarkan field "exp")
@@ -47,3 +51,4 @@ def decode_jwt_access_token(token: str):
     except jwt.InvalidTokenError:
         # Token tidak valid (salah key, format rusak, dll)
         raise InvalidTokenError("Token tidak valid: user_id tidak ditemukan")
+    

@@ -1,10 +1,13 @@
 from app.services.MongoDBServices import MongoDBService
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
-from app.utils.DataUtil import pydantic_dict
+
 class TrainingRepository:
     def __init__(self, mongoDBService: MongoDBService):
         self.containerName = "training_sessions"
         self.database = mongoDBService.get_db()[self.containerName]
+
+    def fetchAll(self):
+        return self.database.find()
     
     def create(self, sessionData: TrainingSessionModel):
         result = self.database.insert_one(sessionData)

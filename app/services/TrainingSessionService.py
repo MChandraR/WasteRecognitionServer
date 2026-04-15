@@ -11,6 +11,7 @@ from app.utils.DataUtil import mongo_to_dict
 class TrainingSessionService:
     def __init__(self, training_repository: TrainingRepository):
         self.training_repository = training_repository
+        
 
     async def createTrainingSession(self, sessionData: TrainingSessionModel):
         return  self.training_repository.create(sessionData)
@@ -57,8 +58,8 @@ class TrainingSessionService:
         has_pending = len(trainingSessionList) > 0
         return has_pending
     
-    async def getTrainingSessionForUser(self, user_id: str) -> List[TrainingSessionModel]:
-        trainingSessionCursor = self.training_repository.fetchByField("user_id", user_id)
+    async def getTrainingSessionForUser(self, user_id: str, user_role : str) -> List[TrainingSessionModel]:
+        trainingSessionCursor = self.training_repository.fetchAll() if user_role == "admin" else  self.training_repository.fetchByField("user_id", user_id)
         trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
         return [ 
             TrainingSessionModel(

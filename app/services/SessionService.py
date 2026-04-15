@@ -10,8 +10,8 @@ class SessionService:
     def fetchAllSessions(self):
         return self.sessionRepository.fetchAll()
     
-    async def createSession(self, user_id: str):
-        jwt_access_token = create_jwt_access_token(data={"user_id": user_id})
+    async def createSession(self, user_id: str, user_role : str):
+        jwt_access_token = create_jwt_access_token(data={"user_id": user_id, "role" : user_role})
         newSession = await self.sessionRepository.createSession(
             user_id=user_id,
             token=jwt_access_token["token"],
