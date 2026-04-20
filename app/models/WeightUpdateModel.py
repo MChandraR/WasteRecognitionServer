@@ -5,7 +5,10 @@ class WeightUpdateModel(BaseModel):
     label_count : list[int]
     weights: str
     bias : str
-    average_loss : float
+    last_loss : float
     loss : list[float]
+    training_time : int
+    memory_usage : list[int]
+    energy_usage : list[int]
 
 

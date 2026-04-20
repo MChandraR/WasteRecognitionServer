@@ -2,7 +2,8 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi import Depends, Response
 from app.controller.TrainingSessionController import TrainingSessionController
 from app.services import TrainingSessionService
-from app.core.dependencies import getTrainingSessionService
+from app.core.dependencies import getTrainingSessionService, getUserService
+from app.services.UserService import UserService
 from typing import Optional
 
 auth = HTTPBearer(auto_error=False)
@@ -13,8 +14,12 @@ def TrainingRoute(router):
         return await TrainingSessionController.index(response=response, status=status, trainingService=trainingService, auth=auth)
 
     @router.get("/api/training/status")
-    async def isTrainingSessionOpen(query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth), trainingService :TrainingSessionService= Depends(getTrainingSessionService)):
-        return await TrainingSessionController.isTrainingSessionOpen(trainingService=trainingService, query=query, auth=auth)
+    async def isTrainingSessionOpen(query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth), trainingService :TrainingSessionService= Depends(getTrainingSessionService), userService : UserService = Depends(getUserService)):
+        return await TrainingSessionController.isTrainingSessionOpen(trainingService=trainingService, userService = userService, query=query, auth=auth)
+    
+    @router.get("/api/training/progress")
+    async def isTrainingSessionOpen(response : Response, auth: HTTPAuthorizationCredentials = Depends(auth), trainingService :TrainingSessionService= Depends(getTrainingSessionService)):
+        return await TrainingSessionController.getTrainingProgress(response=response,auth=auth,trainingSessionService=trainingService)
     
     @router.get("/api/training/label")
     async def getDistributedTrainingLabel(response:Response, auth : HTTPAuthorizationCredentials = Depends(auth), trainingService : TrainingSessionService = Depends(getTrainingSessionService)):

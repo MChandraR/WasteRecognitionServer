@@ -8,6 +8,7 @@ from app.models.api_response.ResponseBody import ResponseBody
 from app.models.api_response.TotalTrainingSessionCountModel import TotalTrainingSessionCountModel
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.UserService import UserService
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
 from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
 from app.models.api_response.TrainingSessionResponse import TrainingSessionResponse
@@ -27,13 +28,15 @@ class TrainingSessionController:
         )
 
     @staticmethod
-    async def isTrainingSessionOpen(trainingService: TrainingSessionService , query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth) ) -> ResponseBody[TrainingStatusResponseModel]:
+    async def isTrainingSessionOpen(trainingService: TrainingSessionService , userService : UserService, query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth) ) -> ResponseBody[TrainingStatusResponseModel]:
         user_id = decode_jwt_access_token(auth.credentials)["user_id"]
-        isTrainingOpenforClient = await trainingService.checkIfSessionPendingForUser(user_id)
+        isUserAssigned = await userService.checkIfUserIsAssigned(user_id)
+        print(f"Assigned {isUserAssigned}")
+        isTrainingOpenforClient = not (await trainingService.checkIfSessionPendingForUser(user_id) ) and isUserAssigned is not None
         return ResponseBody[TrainingStatusResponseModel](
             status=200,
             message="Successfully retrieved training session status",
-            data=TrainingStatusResponseModel(isopen=not isTrainingOpenforClient)
+            data=TrainingStatusResponseModel(isopen= isTrainingOpenforClient)
         )
     
     @staticmethod
@@ -76,3 +79,8 @@ class TrainingSessionController:
             message="Berhasil",
             data=trainingData
         )
+    
+    @staticmethod
+    async def getTrainingProgress(response : Response , auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+        progress = await trainingSessionService.checkTrainingSessionProgress()
+        return progress

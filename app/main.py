@@ -45,12 +45,12 @@ try:
             classifierParamService = ClassifierParamService(ClassifierParamRepository(mongoDBSevice=mongo_service))
             print(">>> [LIFESPAN] ClassifierParamService initialized.")
 
-            aws_access_key = os.getenv("AWS_ACCESS_KEY")
+            aws_access_key = os.getenv("AWS_ACCESS_KEY")    
             aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-            s3_service = S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"))
+            s3_service = None #S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"))
             print(">>> [LIFESPAN] S3Service initialized.")
 
-            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=None)
+            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=s3_service)
             print(">>> [LIFESPAN] GlobalModel initialized.")
 
             app.state.google_cloud_service = GoogleCloudService(

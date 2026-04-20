@@ -11,6 +11,83 @@ from app.utils.DataUtil import mongo_to_dict
 class TrainingSessionService:
     def __init__(self, training_repository: TrainingRepository):
         self.training_repository = training_repository
+
+    async def checkTrainingSessionProgress(self):
+        pipeline = [
+            {
+                "$match": {
+                    "status": "pending"
+                }
+            },
+            {
+                "$addFields": {
+                    "user_id_obj": { "$toObjectId": "$user_id" }
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "users",
+                    "localField": "user_id_obj",
+                    "foreignField": "_id",
+                    "as": "user_info"
+                }
+            },
+            {
+                "$unwind": {
+                    "path": "$user_info",
+                    "preserveNullAndEmptyArrays": False
+                }
+            },
+            {
+                "$match": {
+                    "user_info.is_assigned": True
+                }
+            },
+            {
+                "$facet": {
+                    # Bagian ini menghitung dokumen training yang user-nya assigned
+                    "total_data_training": [
+                        { "$count": "count" }
+                    ],
+                    # Bagian ini mengambil total user assigned LANGSUNG dari koleksi users
+                    "total_user_assigned": [
+                        {
+                            "$lookup": {
+                                "from": "users",
+                                "pipeline": [
+                                    { "$match": { "is_assigned": True } },
+                                    { "$count": "count" }
+                                ],
+                                "as": "all_assigned_users"
+                            }
+                        },
+                        { "$unwind": "$all_assigned_users" },
+                        { "$replaceRoot": { "newRoot": "$all_assigned_users" } },
+                        { "$limit": 1 } # Kita hanya butuh satu angka total
+                    ]
+                }
+            },
+            {
+                "$project": {
+                    "total_data_training": { "$ifNull": [{ "$arrayElemAt": ["$total_data_training.count", 0] }, 0] },
+                    "total_user_assigned": { "$ifNull": ["$total_user_assigned.count", 0] }
+                }
+            }
+        ]
+
+        # Cara eksekusi dan mendapatkan hasilnya
+        result = list(self.training_repository.agregate(pipeline))
+        final_stats = {}
+        if result and len(result[0]["total_user_assigned"]) > 0 : 
+            final_stats = {"total_data_training": result[0]["total_data_training"], "total_user_assigned": result[0]["total_user_assigned"][0]} if result else {"total_data_training": 0, "total_user_assigned": 0}
+        elif result : 
+            final_stats =  {"total_data_training": result[0]["total_data_training"], "total_user_assigned": -0}
+        else :
+            final_stats = {"total_data_training": 0, "total_user_assigned": 0}
+
+        print(final_stats)
+        # Output: {'total_data_training': 150, 'total_user_assigned': 5}    
+        return final_stats
         
 
     async def createTrainingSession(self, sessionData: TrainingSessionModel):
@@ -53,7 +130,7 @@ class TrainingSessionService:
     
     async def checkIfSessionPendingForUser(self, user_id: str) -> bool:
         print("Checking pending session for user_id:", user_id)
-        trainingSessionCursor = self.training_repository.fetchByQueryandField({"status": "pending", "user_id": user_id}, {"weight_id": 1})
+        trainingSessionCursor = self.training_repository.fetchByQueryandField({"status": "pending", "user_id": user_id}, {"weight_id": 1, "is_assigned" : 1})
         trainingSessionList = trainingSessionCursor.to_list(length=None)
         has_pending = len(trainingSessionList) > 0
         return has_pending
@@ -64,6 +141,7 @@ class TrainingSessionService:
         if user_id and user_id != "" and  user_role != "admin" : query["user_id"] = user_id
         trainingSessionCursor = self.training_repository.fetchByQuery(query=query)
         trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
+        print(trainingSessionList)
         return [ 
             TrainingSessionModel(
                 user_id=session["user_id"],
@@ -72,8 +150,11 @@ class TrainingSessionService:
                 label_count = session["label_count"],
                 weight_id=str(session["weight_id"]),
                 status=session["status"],
-                average_loss=session["average_loss"],
+                last_loss=session["last_loss"],
                 loss=session["loss"],
+                training_time=session["training_time"],
+                memory_usage=session["memory_usage"],
+                energy_usage=session["energy_usage"],
                 created_at=str(session["created_at"])
             ) for session in
             mongo_to_dict(trainingSessionList) ]
@@ -115,8 +196,11 @@ class TrainingSessionService:
                     "weight_id" : 1,
                     "num_data" : 1,
                     "label_count" : 1,
-                    "average_loss" : 1,
+                    "last_loss" : 1,
                     "loss" : 1,
+                    "training_time" : 1,
+                    "memory_usage" : 1,
+                    "energy_usage" : 1,
                     "status" : 1,
                     "user_id" : 1,
                     "session_id" : 1,
@@ -127,6 +211,7 @@ class TrainingSessionService:
             
         ]
         trainingProgress = self.training_repository.agregate(pipeline).to_list()
+        print(trainingProgress)
         trainingProgress = [
             {   
                 **data,

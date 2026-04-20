@@ -16,6 +16,7 @@ from app.models.GlobalModel import GlobalModel
 from app.models.domain.ModelEvaluation import ModelEvaluation
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
+from app.services.UserService import UserService
 from app.services.ClassifierParamService import ClassifierParamService
 from app.models.RawWeightModel import RawWeightModel
 
@@ -55,10 +56,10 @@ class GlobalModelController:
         )
 
     @staticmethod
-    async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
+    async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel, auth : HTTPAuthorizationCredentials = None):
         userId = verify_jwt_access_token(auth)
        
-        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
+        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
         response.status_code = status_code
 
         return ResponseBody[GlobalModelInfoModel](

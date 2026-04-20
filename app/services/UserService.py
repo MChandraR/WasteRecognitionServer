@@ -13,9 +13,23 @@ class UserService():
     def __init__(self, userRepository: UserRepository):
         super().__init__()
         self.userRepository = userRepository
+
+    async def checkIfUserIsAssigned(self, user_id):
+        return self.userRepository.fetchByQuery({
+            "_id" : ObjectId(user_id),
+            "is_assigned" : True
+        })
     
-    async def getUsersInfo(self):
-        userCount = self.userRepository.countUsers()
+    async def getUserById(self, user_id : str):
+        if user_id == "" or not ObjectId.is_valid(user_id)  : return None
+        return self.userRepository.fetchByField("_id", ObjectId(user_id))
+
+    async def getUsersInfo(self, is_assigned):
+        filter = {
+           
+        }
+        if is_assigned  is not None: filter["is_assigned"] = is_assigned
+        userCount = self.userRepository.countUsers(filter)
         return userCount
 
 
@@ -34,6 +48,9 @@ class UserService():
     
     async def updateUser(self, userData : UserModel) -> ServiceResult:
         if userData.id == "" : return ServiceResult(status=400, message="ID Tidak ditemukan")
+        isUserExist = self.userRepository.fetchByField("username", userData.username)
+        if isUserExist is not None  : return ServiceResult(status=403, message="Username telah ada")
+
         print(userData)
         print("===========================================")
         
@@ -62,15 +79,15 @@ class UserService():
             return userData
         return None
     
-    async def registerNewUser(self, userData: UserModel) -> bool:
+    async def registerNewUser(self, userData: UserModel) :
         isUserAlreadyExits = self.userRepository.fetchByField("username", userData.username)
         if isUserAlreadyExits:  return False
         userData.password = hash_password(userData.password)
-        self.userRepository.createUser(userData.dict())
-        return True
+        newUserData = self.userRepository.createUser(userData.dict())
+        return newUserData
     
     async def deleteUserData(self, id : str):
-        if id is None or ObjectId(id) == "" :  return ServiceResult(status  = 400,message = "Id tidak valid")
+        if id is None or not ObjectId.is_valid(id):  return ServiceResult(status  = 400,message = "Id tidak valid")
         
         filter = { "_id" : ObjectId(id)}
         self.userRepository.deleteUser(filter=filter)

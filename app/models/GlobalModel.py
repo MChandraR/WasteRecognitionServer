@@ -27,6 +27,8 @@ class GlobalModel():
         self.model = torch.load(model_source, map_location=device, weights_only=False)
         self.model.eval()
         # self.backboneBuffer = self.getBackboneModdel()
+        #self.saveBackboneModel()
+        #self.saveClassifierParams()
 
         # self.saveTorchModel()
 
@@ -119,7 +121,7 @@ class GlobalModel():
 
     def evaluateModel(self):
         self.model.eval()
-        dataloader = dataset_loader("dataset", batch_size=100, img_size=224, shuffle=False, num_workers=10, mode="test")[0]["test"]
+        dataloader = dataset_loader("dataset", batch_size=32, img_size=224, shuffle=True, num_workers=8, mode="test")[0]["test"]
         loss_fn = nn.CrossEntropyLoss()
         
         device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")

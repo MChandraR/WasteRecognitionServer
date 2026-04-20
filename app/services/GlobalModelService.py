@@ -9,38 +9,53 @@ from app.models.RawWeightModel import RawWeightModel
 from app.models.GlobalModel import GlobalModel
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.UserService import UserService
 from app.utils.DataUtil import base64decode,decode_bias, decode_weights_2d
 from app.utils.TensorUtil import convertWeightsToTensor
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.utils.DataUtil import mongo_to_dict
+import asyncio
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
         self.globalWeightRepository = globalWeightRepository
 
-    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService) :
+    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel) :
         isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
-        print("Is there a pending session for user?", isSessionPendingForUser)
-
-        if isSessionPendingForUser == True:
+        isUserAssigned = await userService.checkIfUserIsAssigned(user_id=userId["user_id"])
+        
+        if isUserAssigned is None:
+            return 403, "User is not eligible or assigned for training !."
+        elif isSessionPendingForUser == True :
             return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights."
         else:
             try:
                 newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
-                print(userId)
                 newWeight =  await trainingSessionService.createTrainingSession({
                     "user_id":  userId["user_id"],
                     "weight_id": newWeightEntry["id"], 
                     "num_data" : param.num_sample,
                     "label_count" : param.label_count,
-                    "average_loss" : param.average_loss,
+                    "last_loss" : param.last_loss,
                     "loss" : param.loss,
+                    "status": "pending",
+                    "training_time" : param.training_time,
+                    "memory_usage" : param.memory_usage,
+                    "energy_usage" : param.energy_usage,
                     "created_at" : datetime.utcnow(),
-                    "status": "pending"
                     }
                 )
                 if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry."
+
+                trainingSessionProgress = await trainingSessionService.checkTrainingSessionProgress()
+                if  trainingSessionProgress and  trainingSessionProgress["total_data_training"] == trainingSessionProgress["total_user_assigned"]:
+                    print("Training telah memenuhi syarat, memulai proses agregasi model ")
+                    try:
+                        loop = asyncio.get_running_loop()
+                        loop.create_task(self.updateGlobalModel(trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, globalModel=globalModel))
+                    except RuntimeError: 
+                        asyncio.run(self.updateGlobalModel(trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, globalModel=globalModel))
             except Exception as e:
                 print("Error adding updated weight to queue:", str(e))
                 return 500, "Failed to add updated weight to queue due to an internal error."

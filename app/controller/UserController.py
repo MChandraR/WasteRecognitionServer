@@ -16,9 +16,9 @@ from fastapi import Response, status
 class UserController:
     @staticmethod
     async def getAllUserData(response : Response, auth : HTTPAuthorizationCredentials, userService : UserService):
-        verify_jwt_access_token(auth)
+        user_auth = verify_jwt_access_token(auth, adminonly=True)
         user_data = await userService.getAllUser()
-        print(user_data[0])
+
         response.status_code = status.HTTP_200_OK if user_data else status.HTTP_500_INTERNAL_SERVER_ERROR
         return ResponseBody[list[UserResponse]](
             status=response.status_code,
@@ -27,8 +27,20 @@ class UserController:
         )
     
     @staticmethod
+    async def getUserByUserId(user_id: str, response : Response, auth : HTTPAuthorizationCredentials , userService : UserService):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        user_data = await userService.getUserById(user_id=user_id)
+        response.status_code = 200
+        return ResponseBody[UserResponse](
+            status = response.status_code,
+            message= "Berhasil mendapatkan data user" if user_data else "User tidak ditemukan!",
+            data = user_data
+        )
+    
+    @staticmethod
     async def updateUserData(response : Response, userData : UserRequest, auth : HTTPAuthorizationCredentials, userService : UserService):
-        verify_jwt_access_token(auth)
+        verify_jwt_access_token(auth, adminonly=True)
         userData = json.loads(userData.json())
         user_data =None
         print(userData)
@@ -49,8 +61,8 @@ class UserController:
         )
 
     @staticmethod
-    async def getUsersInformation(userService: UserService, response : Response)->ResponseBody[UsersInformation]:
-        total_users = await userService.getUsersInfo()
+    async def getUsersInformation(userService: UserService, is_assigned : bool, response : Response)->ResponseBody[UsersInformation]:
+        total_users = await userService.getUsersInfo(is_assigned)
         print("Total users:", total_users)
         response.status_code = status.HTTP_200_OK if total_users else status.HTTP_404_NOT_FOUND
         return ResponseBody[UsersInformation](
@@ -75,7 +87,7 @@ class UserController:
 
     @staticmethod
     async def register(data: RegisterRequestModel, userService: UserService, auth : HTTPAuthorizationCredentials, response : Response):
-        verify_jwt_access_token(auth)
+        verify_jwt_access_token(auth, adminonly=True)
         print(data)
         registration = await userService.registerNewUser(UserModel(
             id="",
@@ -85,18 +97,29 @@ class UserController:
             is_assigned=data.is_assigned,
             email=data.email
         ))
+        print("=================",registration)
         response.status_code = status.HTTP_201_CREATED if registration else status.HTTP_409_CONFLICT
-        return ResponseBody(
+        return ResponseBody[UserResponse](
             status= response.status_code,
-            message= "Berhasil membuat data user baru !" if registration else "Gagal membuat pengguna baru, username sudah digunakan!"
+            message= "Berhasil membuat data user baru !" if registration else "Gagal membuat pengguna baru, username sudah digunakan!",
+            data={
+                "id" : str(registration.inserted_id),
+                "username" : data.username,
+                "role" : data.role,
+                "email" : data.email,
+                "is_assigned" : data.is_assigned
+            } if registration else None
         )
     
     @staticmethod
     async def deleteUserData(response : Response, id : str, userService : UserService , auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth, adminonly=True)
         deletedUser : ServiceResult = await userService.deleteUserData(id=id)
         response.status_code = deletedUser.status
         return ResponseBody(
             status=response.status_code,
             message=deletedUser.message
         )
+    
+
 
