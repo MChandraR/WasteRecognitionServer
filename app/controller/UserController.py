@@ -43,7 +43,6 @@ class UserController:
         verify_jwt_access_token(auth, adminonly=True)
         userData = json.loads(userData.json())
         user_data =None
-        print(userData)
 
         result : ServiceResult = await userService.updateUser(userData=UserModel(
             id=userData["id"] if userData["id"] else "",
@@ -88,7 +87,6 @@ class UserController:
     @staticmethod
     async def register(data: RegisterRequestModel, userService: UserService, auth : HTTPAuthorizationCredentials, response : Response):
         verify_jwt_access_token(auth, adminonly=True)
-        print(data)
         registration = await userService.registerNewUser(UserModel(
             id="",
             username=data.username,
@@ -97,7 +95,6 @@ class UserController:
             is_assigned=data.is_assigned,
             email=data.email
         ))
-        print("=================",registration)
         response.status_code = status.HTTP_201_CREATED if registration else status.HTTP_409_CONFLICT
         return ResponseBody[UserResponse](
             status= response.status_code,

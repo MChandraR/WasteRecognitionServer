@@ -50,9 +50,6 @@ class UserService():
         if userData.id == "" : return ServiceResult(status=400, message="ID Tidak ditemukan")
         isUserExist = self.userRepository.fetchByField("username", userData.username)
         if isUserExist is not None  : return ServiceResult(status=403, message="Username telah ada")
-
-        print(userData)
-        print("===========================================")
         
         filter_query = {"_id": ObjectId(userData.id)}
         update_data = {}
