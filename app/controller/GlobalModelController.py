@@ -1,17 +1,24 @@
 import os
-from fastapi.responses import FileResponse
 import io, base64, torch
+from fastapi import status
+from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
 from app.models.WeightUpdateModel import WeightUpdateModel
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
-import json
 from app.core.auth import verify_jwt_access_token
 from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.exceptions import HTTPException
+from app.models.domain.ClassifierParamModel import ClassifierParamModel
 from app.models.GlobalModel import GlobalModel
+from app.models.domain.ModelEvaluation import ModelEvaluation
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.ModelEvaluationService import ModelEvaluationService
+from app.services.UserService import UserService
+from app.services.ClassifierParamService import ClassifierParamService
+from app.models.RawWeightModel import RawWeightModel
 
 class GlobalModelController:
     async def get_weight(model: getGlobalModel):
@@ -28,59 +35,145 @@ class GlobalModelController:
 
     #Fungsi for donwload classifier weights and bias
     @staticmethod
-    async def getCurrentWeightForClient(auth : HTTPAuthorizationCredentials = None):
+    async def getCurrentWeightForClient(response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)
-        with open("model/classifier_params.json", "r") as f:
-            data = json.load(f)
-        return data
+        classifierParams = await classifierParamService.getLatestClassifierParam()
+        response.status_code = status.HTTP_200_OK if classifierParams else status.HTTP_400_BAD_REQUEST
+        return ResponseBody[ClassifierParamModel](
+            status=response.status_code,
+            message="Berhasil mendapatkan Classifier parameter " if classifierParams else "Gagal mendapatkan data classifier param",
+            data=classifierParams
+        )
     
-    async def get_list_weight(globalModelService :  GlobalModelService):
-        return await globalModelService.getAllWeights()
+    async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth=auth)
+        all_weights = await globalModelService.getAllWeights()
+        response.status_code = status.HTTP_200_OK if all_weights else status.HTTP_400_BAD_REQUEST
+        return ResponseBody[list[RawWeightModel]](
+            status=response.status_code,
+            message="Berhasil mengambil data weights" if all_weights else "Gagal mendapatkan data bobot",
+            data=all_weights
+        )
 
     @staticmethod
-    async def update_param(data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, auth : HTTPAuthorizationCredentials = None):
+    async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel, auth : HTTPAuthorizationCredentials = None):
         userId = verify_jwt_access_token(auth)
-        with open("client_weights.json", "w") as f:
-            f.write(str(data.json()))
-
-        status, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService)
+       
+        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
+        response.status_code = status_code
 
         return ResponseBody[GlobalModelInfoModel](
-            status=200,
+            status=response.status_code,
             message=message,
             data=None
         )
     
     @staticmethod
-    async def donwloadGlobalModel(modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
+    async def donwloadGlobalModel( globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)  # Pastikan untuk memverifikasi token sebelum mengizinkan download
+        
+        if globalModel.s3_service :
+            buffer = globalModel.getBackboneModdel()
+            if buffer :
+                s3_object = globalModel.s3_service.s3_client.head_object(
+                    Bucket=globalModel.s3_service.bucket_name, 
+                    Key="models/backbone.ptl"
+                )
+                file_size = s3_object['ContentLength']
+                return StreamingResponse(
+                    buffer, 
+                    media_type="application/octet-stream",
+                    headers={
+                        "Content-Disposition": f"attachment; filename=backbone.ptl",
+                        "Content-Length": str(file_size)
+                    }
+                )
+        
+        
         file_path = "model/global_model.ptl" if modelType == "global" else "model/backbone.ptl"
-    
         if not os.path.exists(file_path):
             return {"error": "File not found"}
 
-        # FileResponse otomatis mengatur Header yang benar
-        # media_type="application/octet-stream" memberitahu client ini adalah file biner
         return FileResponse(
             path=file_path, 
             filename="model_terbaru.ptl", 
             media_type="application/octet-stream"
         )
+       
     
     @staticmethod
-    async def updateGlobalModel(globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModel : getGlobalModel):
-        updatedEntry = await globalModelService.updateGlobalModel(trainingSessionService,globalModel)
-        return updatedEntry
-
+    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel):
+        status_code, message = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
+        response.status_code = status_code
+        return ResponseBody(
+            status=response.status_code,
+            message=message
+        )
+    
     @staticmethod
-    async def evaluateModel(globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService):
+    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
         evaluationResult = globalModel.evaluateModel()
         globalModelnfo = await globalModelInfoService.getModelInfo()
-        version = int(globalModelnfo.model_version.split(".")[0]) + 1
+        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
         await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
+            id="",
             model_name="EfficientNetB0",
-            model_version=f"{version}.0.0",
-            accuracy=evaluationResult["accuracy"],
-            last_updated=evaluationResult["timestamp"] 
+            model_version=str(globalModelnfo["model_version"]),
+            accuracy=str(evaluationResult["accuracy"]),
+            last_updated=str(evaluationResult["timestamp"] )
         ))
-        return evaluationResult
+        response.status_code = status.HTTP_200_OK if evaluationResult else status.HTTP_500_INTERNAL_SERVER_ERROR
+        return ResponseBody(
+            status=response.status_code,
+            message="Berhasil melakukan evaluasi model" if evaluationResult else "Gagal melakukan evaluasi model di server."
+        )
+    
+    @staticmethod
+    async def saveClassifierParamFromGlobalModel(globalModel : GlobalModel, auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth)
+        await globalModel.saveClassifierParams()
+        return ResponseBody(
+            status=200,
+            message="Berhasil menyimpan classifier param dari model global !"
+        )
+    
+    @staticmethod
+    async def getBackboneModelDownloadURL(response : Response, globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
+        verify_jwt_access_token(auth)  
+        
+        if globalModel.s3_service:
+            try:
+                key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
+                
+                presigned_url = globalModel.s3_service.s3_client.generate_presigned_url(
+                    ClientMethod='get_object',
+                    Params={
+                        'Bucket': globalModel.s3_service.bucket_name,
+                        'Key': key_name,
+                        'ResponseContentDisposition': 'attachment; filename=backbone.ptl' 
+                    },
+                    ExpiresIn=3600
+                )
+
+                return RedirectResponse(url=presigned_url)
+                
+            except Exception as e:
+                response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+                ResponseBody(
+                    status=response.status_code,
+                    message=f"Tidak bisa mendapatkan file url untuk ${key_name}"
+                )
+        
+        file_path = "model/global_model.ptl" if modelType == "global" else "model/backbone.ptl"
+        if not os.path.exists(file_path):
+            response.status_code = status.HTTP_404_NOT_FOUND
+            ResponseBody(
+                status=response.status_code,
+                message=f"Tidak bisa mendapatkan file url untuk ${key_name}"
+            )
+
+        return FileResponse(
+            path=file_path, 
+            filename="model_terbaru.ptl", 
+            media_type="application/octet-stream"
+        )

@@ -1,0 +1,11 @@
+from pydantic import BaseModel
+from typing import Optional
+
+class ModelEvaluationDataResponse(BaseModel):
+    _id : Optional[str] = None
+    accuracy : list[float]
+    error_rate : list[float]
+    recall : list[float]
+    precision : list[float]
+    f1_score : list[float]
+    confusion_matrix : list[list[float]]

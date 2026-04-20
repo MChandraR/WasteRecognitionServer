@@ -5,6 +5,7 @@ from app.services.MongoDBServices import MongoDBService
 from app.repositories.UserRepository import UserRepository
 from app.repositories.SessionRepository import SessionRepository
 from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
+from app.repositories.ModelEvaluationRepository import ModelEvaluationRepository
 from app.services.UserService import UserService
 from app.services.SessionService import SessionService
 from app.services.GlobalModelInfoService import GlobalModelInfoService
@@ -12,9 +13,15 @@ from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.services.GlobalModelService import GlobalModelService
 from app.services.GoogleCloudService import GoogleCloudService
 from app.services.DatasetService import DatasetService
+from app.services.ModelEvaluationService import ModelEvaluationService
+from app.services.S3_service import S3Service
+from app.services.ClassifierParamService import ClassifierParamService
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
+
+def getS3Service(request : Request) -> S3Service: 
+    return request.app.state.s3_service 
 
 def getUserService(request : Request) -> UserService:
     mongo_service = getMongoDBService(request)
@@ -42,7 +49,7 @@ def getGlobalModelInfoService(request : Request):
 
 def getDatasetService(request : Request):
     google_cloud_service = request.app.state.google_cloud_service
-    return DatasetService(google_cloud_service= google_cloud_service)
+    return DatasetService(google_cloud_service= google_cloud_service, s3_service=request.app.state.s3_service)
 
 def getTrainingSessionService(request : Request):
     mongo_service = getMongoDBService(request)
@@ -52,3 +59,11 @@ def getTrainingSessionService(request : Request):
 def getTrainigRepository(request : Request):
     mongo_service = getMongoDBService(request)
     return TrainingRepository(mongo_service)
+
+def getModelEvaluationService(request: Request)->ModelEvaluationService:
+    mongo_service = getMongoDBService(request)
+    modelEvaluationRepository = ModelEvaluationRepository(mongoDBService=mongo_service)
+    return ModelEvaluationService(modelEvaluationRepository=modelEvaluationRepository)
+
+def getClassifierParamService(request:Request):
+    return request.app.state.classifier_param_service

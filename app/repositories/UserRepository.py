@@ -1,4 +1,7 @@
+from bson import ObjectId
+
 from app.services.MongoDBServices import MongoDBService
+from app.models.domain.UserModel import UserModel
 
 class UserRepository:
     def __init__(self, mongoDBService : MongoDBService):
@@ -8,15 +11,21 @@ class UserRepository:
     def fetchAll(self):
         return self.database.find()
 
-    def countUsers(self):
-        return self.database.count_documents({})
+    def countUsers(self, query : dict = {}):
+        return self.database.count_documents(query)
     
     def fetchByField(self, field: str, value: str):
         return self.database.find_one({ field : value})
+
+    def fetchByQuery(self, query : dict):
+        return self.database.find_one(query)
         
-    def createUser(self, username: str, password: str):
-        user = {
-            "username": username,
-            "password": password
-        }
-        self.database.insert_one(user)
+    def createUser(self, userData : UserModel):
+        return self.database.insert_one(userData)
+
+    def updateUser(self, filter, data):
+       
+        self.database.update_one(filter, data)
+
+    def deleteUser(self, filter):
+        self.database.delete_one(filter=filter)

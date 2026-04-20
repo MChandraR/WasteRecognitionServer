@@ -7,36 +7,61 @@ from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.helper.GlobalModelError import InvalidGlobalModelParamError
 from app.models.RawWeightModel import RawWeightModel
 from app.models.GlobalModel import GlobalModel
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.TrainingSessionService import TrainingSessionService
+from app.services.UserService import UserService
 from app.utils.DataUtil import base64decode,decode_bias, decode_weights_2d
 from app.utils.TensorUtil import convertWeightsToTensor
 from app.repositories.TrainingRepository import TrainingRepository
+from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.utils.DataUtil import mongo_to_dict
+import asyncio
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
         self.globalWeightRepository = globalWeightRepository
 
-    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService) :
+    async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel) :
         isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
-        print("Is there a pending session for user?", isSessionPendingForUser)
-        if isSessionPendingForUser == True:
-            return False, "User already has a pending training session. Please wait until it is processed before submitting new weights."
+        isUserAssigned = await userService.checkIfUserIsAssigned(user_id=userId["user_id"])
+        
+        if isUserAssigned is None:
+            return 403, "User is not eligible or assigned for training !."
+        elif isSessionPendingForUser == True :
+            return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights."
         else:
             try:
                 newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
-                print(userId)
-                await trainingSessionService.createTrainingSession({
+                newWeight =  await trainingSessionService.createTrainingSession({
                     "user_id":  userId["user_id"],
-                    "weight_id": newWeightEntry["id"], # Placeholder, bisa diisi dengan ID dari newWeightEntry jika diperlukan",
+                    "weight_id": newWeightEntry["id"], 
+                    "num_data" : param.num_sample,
+                    "label_count" : param.label_count,
+                    "last_loss" : param.last_loss,
+                    "loss" : param.loss,
+                    "status": "pending",
+                    "training_time" : param.training_time,
+                    "memory_usage" : param.memory_usage,
+                    "energy_usage" : param.energy_usage,
                     "created_at" : datetime.utcnow(),
-                    "status": "pending"}
+                    }
                 )
+                if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry."
+
+                trainingSessionProgress = await trainingSessionService.checkTrainingSessionProgress()
+                if  trainingSessionProgress and  trainingSessionProgress["total_data_training"] == trainingSessionProgress["total_user_assigned"]:
+                    print("Training telah memenuhi syarat, memulai proses agregasi model ")
+                    try:
+                        loop = asyncio.get_running_loop()
+                        loop.create_task(self.updateGlobalModel(trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, globalModel=globalModel))
+                    except RuntimeError: 
+                        asyncio.run(self.updateGlobalModel(trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, globalModel=globalModel))
             except Exception as e:
                 print("Error adding updated weight to queue:", str(e))
-                return False, "Failed to add updated weight to queue due to an internal error."
-        return True, "Weights added to queue successfully."
+                return 500, "Failed to add updated weight to queue due to an internal error."
+        return 201, "Weights added to queue successfully."
         
-    async def getAllWeights(self) -> RawWeightModel:
+    async def getAllWeights(self) -> list[RawWeightModel]:
         weightDataList = await self.globalWeightRepository.fetchAll()
 
         mapped_result = [
@@ -59,22 +84,23 @@ class GlobalModelService:
             }
         return mapped
     
-    async def updateGlobalModel(self, trainingSessionService: TrainingSessionService, globalModel : GlobalModel):
-        pendingTrainingSessions = await trainingSessionService.fetchIdOfPendingSession()
+    async def updateGlobalModel(self, trainingSessionService: TrainingSessionService, globalModelInfoService : GlobalModelInfoService,  globalModel : GlobalModel):
+        pendingTrainingSessions = await trainingSessionService.fetchIdandLabelCountOfPendingSession()
+        pair_of_weightid_and_data_count = {str(data["weight_id"]) : data["num_data"] for data in pendingTrainingSessions}
         listOfPendingWeightIds = [ObjectId(session["weight_id"]) for session in pendingTrainingSessions]
         listOfPendingId = [ObjectId(session["_id"]) for session in pendingTrainingSessions]
         print("Pending weight IDs:", listOfPendingWeightIds)  
         print("Pending session IDs:", listOfPendingId)  
-        weightList =  self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}})
+        weightList =  mongo_to_dict( self.globalWeightRepository.fetchByQuery({"_id": {"$in": listOfPendingWeightIds}}).to_list())
        
         if not weightList:
-            raise InvalidGlobalModelParamError("No weight data available to update the global model.")
-        
+            return 400,"No weight data available to update the global model."
+
         mapped_weightList = [
             {
                 "weights": decode_weights_2d(item["weights"], 6, 1280),
                 "bias": decode_bias(item["bias"]),
-                "num_data": item["num_data"]
+                "num_data": pair_of_weightid_and_data_count[item["_id"]]
             }
             for item in weightList
         ]
@@ -82,8 +108,12 @@ class GlobalModelService:
         client_state_dict_list = convertWeightsToTensor(mapped_weightList)
         new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
         await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
+        globalModelnfo = await globalModelInfoService.getModelInfo()
+        version = int(globalModelnfo["model_version"].split(".")[0]) + 1
+        globalModelnfo["model_version"] = f"{version}.0.0"
+        globalModel.saveTorchModel(object_name=f"models/v{version}/model.pth")
+        #globalModel.saveTorchModel(object_name =f"models/model.pth")
+        await globalModelInfoService.updateModelInfo(globalModelnfo)
 
-        return {
-            "result": "Global model updated successfully" if True else "Failed to update global model"
-        }
+        return 200, "Berhasil mengupdate model global"
         
