@@ -19,8 +19,6 @@ class GlobalWeightsRepository:
     
     async def createWeightEntry(self, newEntry : WeightUpdateModel ) -> WeightEntryModel:
         weight_entry = {
-            "num_data" : newEntry.num_sample,
-            "label_count" : newEntry.label_count,
             "weights": newEntry.weights, # String Base64
             "bias": newEntry.bias,       # String Base64
         }
