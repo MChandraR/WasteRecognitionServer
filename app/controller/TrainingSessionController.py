@@ -3,9 +3,11 @@ from typing import List
 from fastapi.params import Depends
 from fastapi.security import HTTPAuthorizationCredentials
 from app.core import auth
+from app.models.api_response.TrainingDataDeletionResponse import TrainingDataDeletionResponse
 from app.models.api_response.TrainingStatusResponseModel import TrainingStatusResponseModel
 from app.models.api_response.ResponseBody import ResponseBody
 from app.models.api_response.TotalTrainingSessionCountModel import TotalTrainingSessionCountModel
+from app.models.domain.ServiceResult import ServiceResult
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.UserService import UserService
@@ -84,3 +86,16 @@ class TrainingSessionController:
     async def getTrainingProgress(response : Response , auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
         progress = await trainingSessionService.checkTrainingSessionProgress()
         return progress
+    
+    @staticmethod
+    async def deleteTrainingData(id:str, response : Response, auth : HTTPAuthorizationCredentials, trainignSessionService : TrainingSessionService):
+        verify_jwt_access_token(auth, adminonly=True)
+        deleted_data : ServiceResult = await trainignSessionService.deleteTrainingDataById(id=id)
+        response.status_code =  deleted_data.status 
+        return ResponseBody[TrainingDataDeletionResponse](
+            status=response.status_code,
+            message=deleted_data.message,
+            data={
+                "id" : id
+            }
+        )

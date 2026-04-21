@@ -27,3 +27,6 @@ class TrainingRepository:
     
     def update_many(self, session_id, column_value_dict):
         return self.database.update_many({"_id": {"$in": session_id}}, {"$set": column_value_dict}) 
+    
+    def delete(self, query : dict):
+        return self.database.delete_one(query)

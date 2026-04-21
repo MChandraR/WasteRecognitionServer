@@ -38,7 +38,7 @@ def GlobalModelRoute(router):
     async def delete_classifier_param( id:str, response : Response, classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelController.deleteClassifierParamById(id=id, response=response, classifierParamService = classifierParamSerivce, auth=auth)
 
-    @router.post("/api/model/weight")
+    @router.post("/api/model/weights")
     async def update_param(response : Response, data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService), trainingService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService) , userService : UserService = Depends(getUserService), globalModel : GlobalModel = Depends(getGlobalModel), auth : HTTPAuthorizationCredentials = Depends(security) ):
         return await GlobalModelController.update_param( response,  data, globalModelService= globalModelService, trainingSessionService=trainingService, globalModelInfoService=globalModelInfoService, globalModel=globalModel, userService=userService, auth=auth)
 

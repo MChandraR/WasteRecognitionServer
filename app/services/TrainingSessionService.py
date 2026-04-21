@@ -2,6 +2,7 @@ from typing import List
 
 from bson import ObjectId
 import datetime
+from app.models.domain.ServiceResult import ServiceResult
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
@@ -232,4 +233,17 @@ class TrainingSessionService:
 
         return TrainingLabelCount(
             label_count=distributedLabel
+        )
+    
+
+    #Fungsi buat validasi dan hanpu training session data based on id
+    async def deleteTrainingDataById(self, id:str) -> ServiceResult:
+        if id is None or not ObjectId.is_valid(id) : return ServiceResult(400, "Invalid id")
+
+        deletedTrainingData = self.training_repository.delete({"_id" : ObjectId(id)})
+        print(deletedTrainingData.deleted_count)
+
+        return ServiceResult[None](
+            status=200 if deletedTrainingData else 500,
+            message="Berhasil menghapus data training" if deletedTrainingData and deletedTrainingData.deleted_count > 0 else "Training data tidak ditemukan !"
         )
