@@ -46,6 +46,18 @@ class GlobalModelController:
             data=classifierParams
         )
     
+    @staticmethod
+    async def deleteClassifierParamById(id:str, response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
+        verify_jwt_access_token(auth, True)
+        delete_classifier_param = await classifierParamService.deleteClassifierParamById(id)
+        print(delete_classifier_param)
+        response.status_code = status.HTTP_200_OK if delete_classifier_param else status.HTTP_400_BAD_REQUEST
+        return ResponseBody(
+            status = response.status_code,
+            message= "Berhasil menghapus classifier param" if delete_classifier_param else "Gagal menghapus classifier param ",
+        )
+
+    
     async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
         verify_jwt_access_token(auth=auth, adminonly=True)
         all_weights = await globalModelService.getAllWeights()
@@ -103,7 +115,8 @@ class GlobalModelController:
        
     
     @staticmethod
-    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel):
+    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel, auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth, adminonly=True)
         status_code, message = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
         response.status_code = status_code
         return ResponseBody(

@@ -1,3 +1,5 @@
+from bson import ObjectId
+
 from app.repositories.ClassifierParamRepository import ClassifierParamRepository
 from app.models.domain.ClassifierParamModel import ClassifierParamModel
 from app.utils.DataUtil import mongo_to_dict
@@ -20,3 +22,8 @@ class ClassifierParamService:
     async def createNewClassifierParam(self, newParam : ClassifierParamModel) -> str:
         newParam = self.repository.create(newParam=newParam.dict())
         return newParam
+    
+    async def deleteClassifierParamById(self, id : str):
+        if id is not None and not ObjectId.is_valid(id) : return None
+
+        return self.repository.delete_by_id(ObjectId(id))
