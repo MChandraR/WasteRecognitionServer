@@ -24,11 +24,13 @@ class GlobalModelService:
     async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel) :
         isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
         isUserAssigned = await userService.checkIfUserIsAssigned(user_id=userId["user_id"])
+        weight_id = ""
+        training_id = ""
         
         if isUserAssigned is None:
-            return 403, "User is not eligible or assigned for training !."
+            return 403, "User is not eligible or assigned for training !.", None
         elif isSessionPendingForUser == True :
-            return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights."
+            return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights.", None
         else:
             try:
                 newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
@@ -46,7 +48,9 @@ class GlobalModelService:
                     "created_at" : datetime.utcnow(),
                     }
                 )
-                if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry."
+                if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry.", None
+                weight_id = newWeightEntry["id"]
+                training_id = str(newWeight.inserted_id)
 
                 trainingSessionProgress = await trainingSessionService.checkTrainingSessionProgress()
                 if  trainingSessionProgress and  trainingSessionProgress["total_data_training"] == trainingSessionProgress["total_user_assigned"]:
@@ -58,8 +62,8 @@ class GlobalModelService:
                         asyncio.run(self.updateGlobalModel(trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, globalModel=globalModel))
             except Exception as e:
                 print("Error adding updated weight to queue:", str(e))
-                return 500, "Failed to add updated weight to queue due to an internal error."
-        return 201, "Weights added to queue successfully."
+                return 500, "Failed to add updated weight to queue due to an internal error.", None
+        return 201, "Weights added to queue successfully.", { "weight_id": weight_id , "training_id" : training_id}
         
     async def getAllWeights(self) -> list[RawWeightModel]:
         weightDataList = await self.globalWeightRepository.fetchAll()

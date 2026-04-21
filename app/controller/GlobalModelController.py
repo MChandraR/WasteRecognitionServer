@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse,
 from app.models.WeightUpdateModel import WeightUpdateModel
 from app.models.api_response.ClassifierUpdateResponse import ClassifierUpdateResponse
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.models.api_response.WeightAddResponse import WeightAddResponse
 from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
@@ -72,13 +73,13 @@ class GlobalModelController:
     async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel, auth : HTTPAuthorizationCredentials = None):
         userId = verify_jwt_access_token(auth)
        
-        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
+        status_code, message, data = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
         response.status_code = status_code
 
-        return ResponseBody[GlobalModelInfoModel](
+        return ResponseBody[WeightAddResponse](
             status=response.status_code,
             message=message,
-            data=None
+            data=data
         )
     
     @staticmethod
