@@ -3,6 +3,7 @@ import io, base64, torch
 from fastapi import status
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
 from app.models.WeightUpdateModel import WeightUpdateModel
+from app.models.api_response.ClassifierUpdateResponse import ClassifierUpdateResponse
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelInfoService import GlobalModelInfoService
@@ -46,7 +47,7 @@ class GlobalModelController:
         )
     
     async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
-        verify_jwt_access_token(auth=auth)
+        verify_jwt_access_token(auth=auth, adminonly=True)
         all_weights = await globalModelService.getAllWeights()
         response.status_code = status.HTTP_200_OK if all_weights else status.HTTP_400_BAD_REQUEST
         return ResponseBody[list[RawWeightModel]](
@@ -111,7 +112,8 @@ class GlobalModelController:
         )
     
     @staticmethod
-    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
+    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService, auth : HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth, adminonly=True)
         evaluationResult = globalModel.evaluateModel()
         globalModelnfo = await globalModelInfoService.getModelInfo()
         await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
@@ -130,20 +132,25 @@ class GlobalModelController:
     
     @staticmethod
     async def saveClassifierParamFromGlobalModel(globalModel : GlobalModel, auth : HTTPAuthorizationCredentials):
-        verify_jwt_access_token(auth)
-        await globalModel.saveClassifierParams()
-        return ResponseBody(
+        verify_jwt_access_token(auth, adminonly=True)
+        save_classifier_param = await globalModel.saveClassifierParams()
+        print(save_classifier_param)
+        return ResponseBody[ClassifierUpdateResponse](
             status=200,
-            message="Berhasil menyimpan classifier param dari model global !"
+            message="Berhasil menyimpan classifier param dari model global !",
+            data ={
+                "id" : str(save_classifier_param.inserted_id)
+            }
+
         )
     
     @staticmethod
     async def getBackboneModelDownloadURL(response : Response, globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)  
-        
+        key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
+
         if globalModel.s3_service:
             try:
-                key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
                 
                 presigned_url = globalModel.s3_service.s3_client.generate_presigned_url(
                     ClientMethod='get_object',

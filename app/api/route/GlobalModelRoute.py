@@ -51,5 +51,5 @@ def GlobalModelRoute(router):
         return await GlobalModelInfoController.getModelInfo(response=response,auth=auth,globalModelInfoService=globalModelInfoService)
     
     @router.get("/api/model/evaluate")
-    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService)):
-        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService)
+    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService, auth=auth)

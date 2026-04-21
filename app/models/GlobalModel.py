@@ -82,7 +82,7 @@ class GlobalModel():
         savedClassifier = await self.classifierParamService.createNewClassifierParam(
             ClassifierParamModel(weights=mobile_weights, bias=mobile_bias)
         )
-        return savedClassifier is not None
+        return savedClassifier
 
 
     def saveBackboneModel(self):
