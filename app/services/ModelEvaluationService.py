@@ -20,6 +20,5 @@ class ModelEvaluationService:
     
     async def getAllModelEvaluationData(self)->list[ModelEvaluation]:
         modelEvaluationData = self.modelEvaluationRepository.get()
-        print(modelEvaluationData)
 
         return modelEvaluationData

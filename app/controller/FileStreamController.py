@@ -16,7 +16,6 @@ class FileStreamController:
         response.status_code = 200
         try:
             result = await datasetService.upload_dataset_to_s3(uploadFile.file,f"{user_id}-{uploadFile.filename}", globalModelInforService=globalModelInfoService)
-            print(response.status_code)
             return ResponseBody(
                 status=response.status_code,
                 message="Berhasil menggunggah dataset ke cloud"

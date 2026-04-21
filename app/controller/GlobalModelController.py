@@ -5,8 +5,10 @@ from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse,
 from app.models.WeightUpdateModel import WeightUpdateModel
 from app.models.api_response.ClassifierUpdateResponse import ClassifierUpdateResponse
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.models.api_response.GlobalModelWeightDeleteionResponse import GlobalModelWeightDeletionResponse
 from app.models.api_response.WeightAddResponse import WeightAddResponse
 from app.models.api_response.ResponseBody import ResponseBody
+from app.models.domain.ServiceResult import ServiceResult
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
@@ -51,7 +53,6 @@ class GlobalModelController:
     async def deleteClassifierParamById(id:str, response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth, True)
         delete_classifier_param = await classifierParamService.deleteClassifierParamById(id)
-        print(delete_classifier_param)
         response.status_code = status.HTTP_200_OK if delete_classifier_param else status.HTTP_400_BAD_REQUEST
         return ResponseBody(
             status = response.status_code,
@@ -62,7 +63,7 @@ class GlobalModelController:
     async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
         verify_jwt_access_token(auth=auth, adminonly=True)
         all_weights = await globalModelService.getAllWeights()
-        response.status_code = status.HTTP_200_OK if all_weights else status.HTTP_400_BAD_REQUEST
+        response.status_code = status.HTTP_200_OK if all_weights is not None else status.HTTP_400_BAD_REQUEST
         return ResponseBody[list[RawWeightModel]](
             status=response.status_code,
             message="Berhasil mengambil data weights" if all_weights else "Gagal mendapatkan data bobot",
@@ -148,7 +149,6 @@ class GlobalModelController:
     async def saveClassifierParamFromGlobalModel(globalModel : GlobalModel, auth : HTTPAuthorizationCredentials):
         verify_jwt_access_token(auth, adminonly=True)
         save_classifier_param = await globalModel.saveClassifierParams()
-        print(save_classifier_param)
         return ResponseBody[ClassifierUpdateResponse](
             status=200,
             message="Berhasil menyimpan classifier param dari model global !",
@@ -197,4 +197,19 @@ class GlobalModelController:
             path=file_path, 
             filename="model_terbaru.ptl", 
             media_type="application/octet-stream"
+        )
+    
+
+    #Fungsi untuk delete global model weight based on id
+    async def deleteGlobalModelWeight(id : str, response : Response, globalModelService : GlobalModelService, auth : HTTPAuthorizationCredentials ):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        deleted_global_weight : ServiceResult[GlobalModelWeightDeletionResponse]= await globalModelService.deleteGlobalModelWeightById(id)
+
+        response.status_code = deleted_global_weight.status
+    
+        return ResponseBody[GlobalModelWeightDeletionResponse](
+            status=response.status_code,
+            message=deleted_global_weight.message,
+            data = deleted_global_weight.data
         )

@@ -33,7 +33,6 @@ class TrainingSessionController:
     async def isTrainingSessionOpen(trainingService: TrainingSessionService , userService : UserService, query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth) ) -> ResponseBody[TrainingStatusResponseModel]:
         user_id = decode_jwt_access_token(auth.credentials)["user_id"]
         isUserAssigned = await userService.checkIfUserIsAssigned(user_id)
-        print(f"Assigned {isUserAssigned}")
         isTrainingOpenforClient = not (await trainingService.checkIfSessionPendingForUser(user_id) ) and isUserAssigned is not None
         return ResponseBody[TrainingStatusResponseModel](
             status=200,
@@ -72,10 +71,9 @@ class TrainingSessionController:
     
     @staticmethod
     async def getTrainingProgressForAveraging(response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
-        verify_jwt_access_token(auth)
+        verify_jwt_access_token(auth, adminonly=True)
         trainingData = await trainingSessionService.getTrainingProgress()
         response.status_code = 200
-        print(trainingData)
         return ResponseBody[list[TrainingSessionResponse]](
             status=response.status_code ,
             message="Berhasil",

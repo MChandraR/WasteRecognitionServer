@@ -45,6 +45,10 @@ def GlobalModelRoute(router):
     @router.get("/api/model/weights")
     async def get_weights(response : Response , globalModelService = Depends(getGlobalModelService), auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelController.get_list_weight(response=response, globalModelService=globalModelService, auth=auth)
+    
+    @router.delete("/api/model/weights/{id}")
+    async def delete_weight(id:str, response : Response , globalModelService = Depends(getGlobalModelService), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.deleteGlobalModelWeight(id=id, response=response, globalModelService=globalModelService, auth=auth)
 
     @router.get("/api/model/update")
     async def update_global_model(response : Response, globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel) , auth:HTTPAuthorizationCredentials = Depends(security)):

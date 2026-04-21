@@ -3,6 +3,8 @@ from datetime import datetime
 from bson import ObjectId
 
 from app.core.auth import decode_jwt_access_token
+from app.models.api_response.GlobalModelWeightDeleteionResponse import GlobalModelWeightDeletionResponse
+from app.models.domain.ServiceResult import ServiceResult
 from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
 from app.helper.GlobalModelError import InvalidGlobalModelParamError
 from app.models.RawWeightModel import RawWeightModel
@@ -120,4 +122,20 @@ class GlobalModelService:
         await globalModelInfoService.updateModelInfo(globalModelnfo)
 
         return 200, "Berhasil mengupdate model global"
+    
+
+    #Fungsi dari service untuk validasi dan delete global model weight
+    async def deleteGlobalModelWeightById(self, id : str) -> ServiceResult[GlobalModelWeightDeletionResponse]:
+        if id is None or not ObjectId.is_valid(id) : ServiceResult[GlobalModelWeightDeletionResponse](status=200, message="Id tidak valid")
+
+        deleted_data = self.globalWeightRepository.deleteOne({"_id" : ObjectId(id)})
+
+        return ServiceResult[GlobalModelWeightDeletionResponse](
+            status=200,
+            message="Berhasil menghapus bobot model global" if deleted_data and deleted_data.deleted_count > 0 else "Tidak ada data yang dihapus ",
+            data={
+                "id" : str(id),
+                "deleted_count" : deleted_data.deleted_count if deleted_data else 0
+            }
+        )
         
