@@ -8,9 +8,12 @@ class S3Service:
         """
         Inisialisasi koneksi S3 menggunakan kredensial eksplisit.
         """
+
+        print(region_name, bucket_name)
         my_config = Config(
             signature_version='s3v4',
-            region_name=region_name
+            region_name=region_name,
+            s3={'addressing_style': 'virtual'} # Ini memaksa format bucket.s3.region...
         )
         self.bucket_name = bucket_name
         if aws_access_key and aws_secret_key:
@@ -23,7 +26,7 @@ class S3Service:
             )
         else :
             print("Akses key dan secret tidak. tersedia")
-            self.s3_client = boto3.client("s3", config = my_config)
+            self.s3_client = boto3.client("s3", config = my_config, region_name=region_name)
 
     def upload_file(self, file_name, bucket, object_name=None):
         """

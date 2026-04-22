@@ -1,7 +1,6 @@
 from datetime import datetime
-
+import os
 from bson import ObjectId
-
 from app.core.auth import decode_jwt_access_token
 from app.models.api_response.GlobalModelWeightDeleteionResponse import GlobalModelWeightDeletionResponse
 from app.models.domain.ServiceResult import ServiceResult
@@ -13,15 +12,17 @@ from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.UserService import UserService
 from app.utils.DataUtil import base64decode,decode_bias, decode_weights_2d
-from app.utils.TensorUtil import convertWeightsToTensor
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.utils.DataUtil import mongo_to_dict
 import asyncio
+from dotenv import load_dotenv
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
         self.globalWeightRepository = globalWeightRepository
+        load_dotenv()
+        self.auto_update_model = os.getenv("AUTO_UPDATE_MODEL", "false").lower() == "true"
 
     async def addUpdatedWeightToQueue(self, userId, param, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel) :
         isSessionPendingForUser = await trainingSessionService.checkIfSessionPendingForUser(userId["user_id"])
@@ -55,7 +56,7 @@ class GlobalModelService:
                 training_id = str(newWeight.inserted_id)
 
                 trainingSessionProgress = await trainingSessionService.checkTrainingSessionProgress()
-                if  trainingSessionProgress and  trainingSessionProgress["total_data_training"] == trainingSessionProgress["total_user_assigned"]:
+                if  self.auto_update_model and  trainingSessionProgress and  trainingSessionProgress["total_data_training"] == trainingSessionProgress["total_user_assigned"]:
                     print("Training telah memenuhi syarat, memulai proses agregasi model ")
                     try:
                         loop = asyncio.get_running_loop()
@@ -111,7 +112,7 @@ class GlobalModelService:
             for item in weightList
         ]
 
-        client_state_dict_list = convertWeightsToTensor(mapped_weightList)
+        client_state_dict_list = globalModel.convertWeightsToTensor(mapped_weightList)
         new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
         await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
         globalModelnfo = await globalModelInfoService.getModelInfo()

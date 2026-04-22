@@ -1,5 +1,4 @@
 import os
-import io, base64, torch
 from fastapi import status
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
 from app.models.WeightUpdateModel import WeightUpdateModel
@@ -25,14 +24,6 @@ from app.services.ClassifierParamService import ClassifierParamService
 from app.models.RawWeightModel import RawWeightModel
 
 class GlobalModelController:
-    async def get_weight(model: getGlobalModel):
-        buffer = io.BytesIO()
-        torch.save(model.model.state_dict(), buffer)
-        buffer.seek(0)
-
-        base64_weights = base64.b64encode(buffer.read()).decode("utf-8")
-        return {"weights": base64_weights}
-    
     @staticmethod
     async def getLatestWeight(globaModelService : GlobalModelService):
         return  await globaModelService.getLatestWeight()
