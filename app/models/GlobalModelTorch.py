@@ -2,6 +2,7 @@ import torch
 from torch import nn
 from PIL import Image
 from torchvision import models
+from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.utils.DateTimeUtil import get_current_timestamp
 from torch.utils.mobile_optimizer import optimize_for_mobile
 from app.utils.DatasetUtil import dataset_loader
@@ -18,9 +19,10 @@ import io
 import tempfile
 
 class GlobalModel():
-    def __init__(self, classifierParamService : ClassifierParamService, s3_service : S3Service = None ):
+    def __init__(self, classifierParamService : ClassifierParamService, globalModelInfoService : GlobalModelInfoService = None, s3_service : S3Service = None ):
         self.backboneBuffer = None
         self.s3_service = s3_service
+        self.globalModelInfoService = globalModelInfoService
         self.classifierParamService = classifierParamService
         device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -81,7 +83,7 @@ class GlobalModel():
         mobile_bias = mobile_state_dict["classifier.1.bias"].tolist()
 
         savedClassifier = await self.classifierParamService.createNewClassifierParam(
-            ClassifierParamModel(weights=mobile_weights, bias=mobile_bias)
+            ClassifierParamModel(weights=mobile_weights, bias=mobile_bias), globalModelInfoService=self.globalModelInfoService
         )
         return savedClassifier
 

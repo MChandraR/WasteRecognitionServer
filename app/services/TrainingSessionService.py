@@ -153,7 +153,8 @@ class TrainingSessionService:
                 training_time=session["training_time"],
                 memory_usage=session["memory_usage"],
                 energy_usage=session["energy_usage"],
-                created_at=str(session["created_at"])
+                model_version=session["model_version"],
+                created_at=session["created_at"]
             ) for session in
             mongo_to_dict(trainingSessionList) ]
     
@@ -202,6 +203,7 @@ class TrainingSessionService:
                     "status" : 1,
                     "user_id" : 1,
                     "session_id" : 1,
+                    "model_version" : 1,
                     "created_at" : 1
                 },
             },
@@ -214,7 +216,7 @@ class TrainingSessionService:
                 **data,
                 "session_id" : str(data["_id"]),
                 "_id" : "",
-                "created_at" : data["created_at"].strftime("%d-%m-%Y %H:%M:%S")
+                "created_at" : data["created_at"]
             }
             for data in trainingProgress
         ]

@@ -1,7 +1,6 @@
 from datetime import datetime
 import os
 from bson import ObjectId
-from app.core.auth import decode_jwt_access_token
 from app.models.api_response.GlobalModelWeightDeleteionResponse import GlobalModelWeightDeletionResponse
 from app.models.domain.ServiceResult import ServiceResult
 from app.repositories.GlobalWeightsRepository import GlobalWeightsRepository
@@ -17,6 +16,8 @@ from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
 from app.utils.DataUtil import mongo_to_dict
 import asyncio
 from dotenv import load_dotenv
+
+from app.utils.DateTimeUtil import get_current_timestamp
 
 class GlobalModelService:
     def __init__(self, globalWeightRepository: GlobalWeightsRepository):
@@ -36,6 +37,10 @@ class GlobalModelService:
             return 403, "User already has a pending training session. Please wait until it is processed before submitting new weights.", None
         else:
             try:
+                model_info = await globalModelInfoService.getModelInfo()
+                model_version = "-"
+                if model_info and model_info.get("model_version"):
+                    model_version = model_info["model_version"]
                 newWeightEntry = await self.globalWeightRepository.createWeightEntry(param)
                 newWeight =  await trainingSessionService.createTrainingSession({
                     "user_id":  userId["user_id"],
@@ -48,9 +53,9 @@ class GlobalModelService:
                     "training_time" : param.training_time,
                     "memory_usage" : param.memory_usage,
                     "energy_usage" : param.energy_usage,
-                    "created_at" : datetime.utcnow(),
-                    }
-                )
+                    "model_version" : model_version,
+                    "created_at" : get_current_timestamp()
+                })
                 if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry.", None
                 weight_id = newWeightEntry["id"]
                 training_id = str(newWeight.inserted_id)

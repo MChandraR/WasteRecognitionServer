@@ -67,10 +67,13 @@ def dataset_loader(data_dir, batch_size=32, img_size=224, num_workers=2):
 # ==========================================
 # 2. FUNGSI TRAINING & VALIDATION
 # ==========================================
+import time
+import copy
+import torch
+
 def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device, num_epochs=10):
     since = time.time()
     
-    # Menyimpan bobot model terbaik berdasarkan akurasi validasi
     best_model_wts = copy.deepcopy(model.state_dict())
     best_acc = 0.0
 
@@ -78,45 +81,43 @@ def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device,
         print(f'Epoch {epoch+1}/{num_epochs}')
         print('-' * 10)
 
-        # Setiap epoch memiliki fase training dan validation
         for phase in ['train', 'val']:
             if phase == 'train':
-                model.train()  # Set ke mode training
+                # MODIFIKASI: 
+                # Set seluruh model ke mode evaluasi untuk mengunci statistik Batch Normalization di backbone
+                model.eval()  
+                # Set HANYA classifier ke mode training (agar Dropout di classifier tetap jalan)
+                model.classifier.train() 
             else:
-                model.eval()   # Set ke mode evaluasi
+                model.eval()
 
             running_loss = 0.0
             running_corrects = 0
 
-            # Iterasi data
             for inputs, labels in dataloaders[phase]:
                 inputs = inputs.to(device)
                 labels = labels.to(device)
 
-                # Reset gradien
                 optimizer.zero_grad()
 
-                # Forward pass
                 with torch.set_grad_enabled(phase == 'train'):
                     outputs = model(inputs)
                     _, preds = torch.max(outputs, 1)
                     loss = criterion(outputs, labels)
 
-                    # Backward pass & optimasi HANYA pada fase training
+                    # Backward pass & optimasi hanya pada parameter yang masuk ke optimizer (classifier)
                     if phase == 'train':
                         loss.backward()
                         optimizer.step()
 
-                # Statistik
                 running_loss += loss.item() * inputs.size(0)
                 running_corrects += torch.sum(preds == labels.data)
 
             epoch_loss = running_loss / dataset_sizes[phase]
-# KODE YANG BENAR:
             epoch_acc = running_corrects.float() / dataset_sizes[phase]     
+            
             print(f'{phase.capitalize()} Loss: {epoch_loss:.4f} Acc: {epoch_acc:.4f}')
 
-            # Simpan model terbaik jika performa di validasi meningkat
             if phase == 'val' and epoch_acc > best_acc:
                 best_acc = epoch_acc
                 best_model_wts = copy.deepcopy(model.state_dict())
@@ -127,7 +128,6 @@ def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device,
     print(f'✅ Training complete in {time_elapsed // 60:.0f}m {time_elapsed % 60:.0f}s')
     print(f'🏆 Best Validation Accuracy: {best_acc:4f}')
 
-    # Load bobot model terbaik untuk dikembalikan
     model.load_state_dict(best_model_wts)
     return model
 
@@ -181,7 +181,7 @@ if __name__ == '__main__':
 
     # 3. Setup Loss Function dan Optimizer
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.001)
+    optimizer = optim.Adam(model.parameters(), lr=0.00001)
 
     # 4. Mulai Proses Training & Validation
     EPOCHS = 1

@@ -17,9 +17,13 @@ def dataset_loader(data_dir, batch_size=32, img_size = 224,  shuffle=True, num_w
             transforms.Normalize(mean=mean, std=std)
         ]),
         "test" : transforms.Compose([
-            transforms.Resize((img_size, img_size)),
-            transforms.CenterCrop((img_size, img_size)),
-            transforms.ToTensor(),
+            transforms.Resize((img_size, img_size)),            
+            transforms.Resize(img_size),
+    
+            # 2. Gunakan CenterCrop dengan pad_if_needed=True
+            # Ini akan menambah padding secara otomatis jika gambar lebih kecil dari target
+            transforms.CenterCrop(img_size),
+            transforms.ToTensor(),  
             transforms.Normalize(mean=mean, std=std)
         ])
     }

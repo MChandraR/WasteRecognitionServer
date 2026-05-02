@@ -3,15 +3,17 @@ from types import SimpleNamespace
 
 from PIL import Image
 
+from app.services import GlobalModelInfoService
 from app.services.ClassifierParamService import ClassifierParamService
 from app.services.S3_service import S3Service
 from app.utils.DateTimeUtil import get_current_timestamp
 
 
-class GlobalModelNoTorch():
-    def __init__(self, classifierParamService : ClassifierParamService, s3_service : S3Service = None ):
+class  GlobalModel():
+    def __init__(self, classifierParamService : ClassifierParamService, globalModelInfoService : GlobalModelInfoService = None, s3_service : S3Service = None ):
        self.s3_service = s3_service
        self.classifierParamService = classifierParamService
+       self.globalModelInfoService = globalModelInfoService
        pass
 
 
@@ -46,7 +48,8 @@ class GlobalModelNoTorch():
             "accuracy": 0.85,
             "confusion_matrix": [], 
             "timestamp": get_current_timestamp() 
-        }
-        
-    def convertWeightsToTensor(self, weightRecord) :
+        }   
+    
+    def convertWeightsToTensor(self,weightRecord):
         return []
+        

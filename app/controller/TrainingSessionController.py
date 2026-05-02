@@ -14,14 +14,13 @@ from app.services.UserService import UserService
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
 from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
 from app.models.api_response.TrainingSessionResponse import TrainingSessionResponse
-from app.core.auth import decode_jwt_access_token,verify_jwt_access_token
+from app.core.auth import verify_jwt_access_token
 from fastapi import Response, status
 
 class TrainingSessionController:
     @staticmethod
     async def index(response: Response, status : str, trainingService: TrainingSessionService, auth: HTTPAuthorizationCredentials = Depends(auth)) -> ResponseBody[TrainingSessionModel]:
-        verify_jwt_access_token(auth)
-        user_auth = decode_jwt_access_token(auth.credentials)
+        user_auth = verify_jwt_access_token(auth)
         trainingSessionData = await trainingService.getTrainingSessionForUser(user_auth["user_id"],user_auth["role"], status)
         return ResponseBody[List[TrainingSessionModel]](
             status=200,
@@ -31,7 +30,7 @@ class TrainingSessionController:
 
     @staticmethod
     async def isTrainingSessionOpen(trainingService: TrainingSessionService , userService : UserService, query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth) ) -> ResponseBody[TrainingStatusResponseModel]:
-        user_id = decode_jwt_access_token(auth.credentials)["user_id"]
+        user_id = verify_jwt_access_token(auth)["user_id"]
         isUserAssigned = await userService.checkIfUserIsAssigned(user_id)
         isTrainingOpenforClient = not (await trainingService.checkIfSessionPendingForUser(user_id) ) and isUserAssigned is not None
         return ResponseBody[TrainingStatusResponseModel](

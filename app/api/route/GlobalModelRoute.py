@@ -1,3 +1,6 @@
+import io
+
+from PIL import Image
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.controller.GlobalModelController import GlobalModelController
 from app.repositories import TrainingRepository
@@ -10,7 +13,7 @@ from app.core.dependencies import getGlobalModel
 from app.core.dependencies import getClassifierParamService, getUserService
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
-from fastapi import Depends, Response
+from fastapi import Depends, File, Response, UploadFile
 from app.core.dependencies import getModelEvaluationService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
@@ -61,3 +64,10 @@ def GlobalModelRoute(router):
     @router.get("/api/model/evaluate")
     async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService), auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService, auth=auth)
+    
+
+    @router.get("/api/model/predict")
+    async def predict(response : Response, fileUpload : UploadFile = File,  globalModel : GlobalModel = Depends(getGlobalModel)):
+        contents = await fileUpload.read()
+        img = Image.open(io.BytesIO(contents)).convert("RGB")
+        return globalModel.predict(img)

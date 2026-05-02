@@ -122,7 +122,7 @@ class GlobalModelController:
         verify_jwt_access_token(auth, adminonly=True)
         evaluationResult = globalModel.evaluateModel()
         globalModelnfo = await globalModelInfoService.getModelInfo()
-        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
+        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"], globalModelInfoService=globalModelInfoService)
         await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
             id="",
             model_name="EfficientNetB0",
