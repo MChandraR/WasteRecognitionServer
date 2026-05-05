@@ -1,138 +1,37 @@
-import torch
-from torch import nn
-from PIL import Image
-from torchvision import models
-from app.services.GlobalModelInfoService import GlobalModelInfoService
-from app.utils.DateTimeUtil import get_current_timestamp
-from torch.utils.mobile_optimizer import optimize_for_mobile
-from app.utils.DatasetUtil import dataset_loader
-from sklearn.metrics import confusion_matrix
-import matplotlib.pyplot as plt
-import seaborn as sns
+
 from types import SimpleNamespace
-import numpy as np
-from app.services.S3_service import S3Service
+from PIL import Image
+from app.services import GlobalModelInfoService
 from app.services.ClassifierParamService import ClassifierParamService
-from app.models.domain.ClassifierParamModel import ClassifierParamModel
-import asyncio
-import io
-import tempfile
-from torchvision import transforms
+from app.services.S3_service import S3Service
+from app.utils.DateTimeUtil import get_current_timestamp
 
-class GlobalModel():
+
+class  GlobalModel():
     def __init__(self, classifierParamService : ClassifierParamService, globalModelInfoService : GlobalModelInfoService = None, s3_service : S3Service = None ):
-        self.backboneBuffer = None
-        self.s3_service = s3_service
-        self.globalModelInfoService = globalModelInfoService
-        self.classifierParamService = classifierParamService
-        self.transform = transforms.Compose([
-            transforms.Resize((224, 224)),
-            transforms.ToTensor(),
-        ])
-        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-        model_source = s3_service.download_obj(bucket=s3_service.bucket_name, object_name="models/model.pth") if s3_service is not None else "model/model.pth"
-        self.model = torch.load(model_source, map_location=device, weights_only=False)
-        self.model.eval()
-        # self.backboneBuffer = self.getBackboneModdel()
-        # self.saveBackboneModel()
-        # try:
-        #     loop = asyncio.get_running_loop()
-        #     loop.create_task(self.saveClassifierParams())
-        # except RuntimeError: 
-        #     asyncio.run(self.saveClassifierParams())
-        # return True  
-
-        # self.saveTorchModel()
+       self.s3_service = s3_service
+       self.classifierParamService = classifierParamService
+       self.globalModelInfoService = globalModelInfoService
+       pass
 
 
     def FederatedAveraging(self, client_state_dict):
-        print("Memulai Federated Averaging...")
-        total_sample = sum([num_sample for _, num_sample in client_state_dict])
-        if total_sample == 0: return False
-        averaged_state_dict = client_state_dict[0][0]
-        new_global_state_dict = self.model.state_dict()
-
-        for key in averaged_state_dict.keys():
-            weight_sum = None 
-
-            for client_dict, num_sample in client_state_dict:
-                param = client_dict[key].to("cpu")
-                weight_param = param * num_sample
-
-                if weight_sum is None:
-                    weight_sum = weight_param
-                else:
-                    weight_sum += weight_param
-                print(f"Key: {key}, Weight Sum Shape: {weight_sum.shape}, Num Sample: {num_sample}" )
-
-            averaged_param = weight_sum / total_sample
-            new_global_state_dict[key] = averaged_param
-        print("Federated Averaging selesai. Memperbarui model global...")
-        print(f"Total Sample: {total_sample}, Keys Updated: {len(new_global_state_dict.keys())}")
-
-        self.model.load_state_dict(new_global_state_dict)
-        self.model.eval()
-
-        try:
-            loop = asyncio.get_running_loop()
-            loop.create_task(self.saveClassifierParams())
-            self.saveTorchModel()
-            #self.saveBackboneModel()
-        except RuntimeError: 
-            asyncio.run(self.saveClassifierParams())
-            self.saveTorchModel()
-            #self.saveBackboneModel()
-        return True  
+        return True 
 
     def saveTorchModel(self, object_name="models/model.pth"):
-        if self.s3_service is None : 
-            torch.save(self.model, f'model/model.pth')
-        else:
-            buffer = io.BytesIO()
-            torch.save(self.model, buffer)
-            self.s3_service.upload_obj(buffer=buffer , bucket=self.s3_service.bucket_name, object_name=object_name)
+       pass
 
-    async def saveClassifierParams(self) -> bool:
-        mobile_state_dict = self.model.state_dict()
+    async def saveClassifierParams(self) :
 
-        mobile_weights = mobile_state_dict["classifier.1.weight"].tolist()
-        mobile_bias = mobile_state_dict["classifier.1.bias"].tolist()
-
-        savedClassifier = await self.classifierParamService.createNewClassifierParam(
-            ClassifierParamModel(weights=mobile_weights, bias=mobile_bias), globalModelInfoService=self.globalModelInfoService
-        )
+        savedClassifier = SimpleNamespace(inserted_id="69e392f7771f593362a6a4ee")
         return savedClassifier
 
 
     def saveBackboneModel(self):
-        self.model.to("cpu")
-        self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
-        scripted_backbone = torch.jit.script(self.backbone)
-        
-        with tempfile.NamedTemporaryFile(suffix=".ptl", delete=True) as tmp:
-            temp_path = tmp.name
-            
-            scripted_backbone._save_for_lite_interpreter(temp_path)
-            
-            if self.s3_service:
-                with open(temp_path, 'rb') as f:
-                    self.s3_service.s3_client.upload_fileobj(
-                        f,
-                        self.s3_service.bucket_name,
-                        "models/backbone.ptl", 
-                        ExtraArgs={"ContentType": "application/octet-stream"}
-                    )
-                print("✅ Backbone model (.ptl) berhasil diunggah ke S3.")
-            else:
-                scripted_backbone._save_for_lite_interpreter("model/backbone.ptl")
-                print("⚠️ S3 Service tidak tersedia, file tidak diunggah.")
+        return
 
 
     def getBackboneModdel(self):
-        if self.backboneBuffer : 
-            self.backboneBuffer.seek(0)
-            return self.backboneBuffer
         if self.s3_service:
             buffer = self.s3_service.download_obj(self.s3_service.bucket_name, "models/backbone.ptl")
             buffer.seek(0)
@@ -141,86 +40,17 @@ class GlobalModel():
 
 
     def evaluateModel(self):
-        self.model.eval()
-        dataloader = dataset_loader("dataset", batch_size=32, img_size=224, shuffle=True, num_workers=8, mode="test")[0]["test"]
-        loss_fn = nn.CrossEntropyLoss()
-        
-        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-        print(f"Using device: {device} for evaluation")
-        
-        model = self.model.to(device)
-
-        count = 0
-        total_accuracy = 0.0
-
-        all_preds = []
-        all_targets = []
-
-        with torch.no_grad():
-            for data, target in dataloader:
-                count += 1
-                print(f"Evaluating batch {count}...")
-                data = data.to(device)
-                target = target.to(device)
-                
-                output = model(data)
-                loss = loss_fn(output, target)                
-                preds = output.argmax(dim=1)
-                
-                all_preds.extend(preds.cpu().numpy())
-                all_targets.extend(target.cpu().numpy())
-                
-                accuracy = (preds == target).float().mean().item()
-                total_accuracy += accuracy
-                print(accuracy)
-                    
-        final_accuracy = total_accuracy / count if count > 0 else 0.0
-        cm = confusion_matrix(all_targets, all_preds)
-        self.model.to("cpu")
+    
         
         return {
-            "accuracy": final_accuracy,
-            "confusion_matrix": cm.tolist(), 
+            "accuracy": 0.85,
+            "confusion_matrix": [], 
             "timestamp": get_current_timestamp() 
-        }
-        
-
-
-    def predict(self, img_t):
-        # Load gambar
-      
-        img_t = self.transform(img_t).unsqueeze(0)  # Tambahkan batch dimension
-
-        with torch.no_grad():
-            output = self.model(img_t)
-            _, predicted = torch.max(output, 1)
-
-        label = ["Plastik", "Kertas", "Kaca", "Logam", "Kardus","Sampah "]
-
-        print("Predicted class index:", predicted.item(), "Label:", label[predicted.item()])
-
-        return "Predicted class index:", predicted.item(), "Label:", label[predicted.item()]
-
-
-    def convertWeightsToTensor(self, weightRecord):
-        client_state_dict_list = []
+        }   
     
-        for weight in weightRecord: 
-            raw_weights = weight["weights"]
-            raw_bias = weight["bias"]
-            num_sample = weight["num_data"]
-
-            weight_tensor = torch.tensor(raw_weights, dtype=torch.float32) 
-            bias_tensor = torch.tensor(raw_bias, dtype=torch.float32)
-
-            partial_state_dict = {
-                "classifier.1.weight": weight_tensor,
-                "classifier.1.bias": bias_tensor
-            }
-
-            client_state_dict_list.append((partial_state_dict, num_sample))
-
-        return client_state_dict_list
-# GlobalModel()
-
-
+    def convertWeightsToTensor(self,weightRecord):
+        return []
+    
+    def predict(self, img_t):
+        return "Predicted class index:"
+        

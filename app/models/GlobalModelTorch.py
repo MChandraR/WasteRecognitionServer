@@ -17,6 +17,8 @@ from app.models.domain.ClassifierParamModel import ClassifierParamModel
 import asyncio
 import io
 import tempfile
+from torchvision import transforms
+from app.utils.ConfusionMatrix import ConfusionMatrix
 
 class GlobalModel():
     def __init__(self, classifierParamService : ClassifierParamService, globalModelInfoService : GlobalModelInfoService = None, s3_service : S3Service = None ):
@@ -24,14 +26,23 @@ class GlobalModel():
         self.s3_service = s3_service
         self.globalModelInfoService = globalModelInfoService
         self.classifierParamService = classifierParamService
+        self.transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+        ])
         device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
         model_source = s3_service.download_obj(bucket=s3_service.bucket_name, object_name="models/model.pth") if s3_service is not None else "model/model.pth"
         self.model = torch.load(model_source, map_location=device, weights_only=False)
         self.model.eval()
         # self.backboneBuffer = self.getBackboneModdel()
-        #self.saveBackboneModel()
-        #self.saveClassifierParams()
+        # self.saveBackboneModel()
+        # try:
+        #     loop = asyncio.get_running_loop()
+        #     loop.create_task(self.saveClassifierParams())
+        # except RuntimeError: 
+        #     asyncio.run(self.saveClassifierParams())
+        # return True  
 
         # self.saveTorchModel()
 
@@ -54,9 +65,12 @@ class GlobalModel():
                     weight_sum = weight_param
                 else:
                     weight_sum += weight_param
+                print(f"Key: {key}, Weight Sum Shape: {weight_sum.shape}, Num Sample: {num_sample}" )
 
             averaged_param = weight_sum / total_sample
             new_global_state_dict[key] = averaged_param
+        print("Federated Averaging selesai. Memperbarui model global...")
+        print(f"Total Sample: {total_sample}, Keys Updated: {len(new_global_state_dict.keys())}")
 
         self.model.load_state_dict(new_global_state_dict)
         self.model.eval()
@@ -64,8 +78,12 @@ class GlobalModel():
         try:
             loop = asyncio.get_running_loop()
             loop.create_task(self.saveClassifierParams())
+            self.saveTorchModel()
+            #self.saveBackboneModel()
         except RuntimeError: 
             asyncio.run(self.saveClassifierParams())
+            self.saveTorchModel()
+            #self.saveBackboneModel()
         return True  
 
     def saveTorchModel(self, object_name="models/model.pth"):
@@ -89,6 +107,7 @@ class GlobalModel():
 
 
     def saveBackboneModel(self):
+        self.model.to("cpu")
         self.backbone = nn.Sequential(self.model.features, self.model.avgpool)
         scripted_backbone = torch.jit.script(self.backbone)
         
@@ -158,9 +177,16 @@ class GlobalModel():
                     
         final_accuracy = total_accuracy / count if count > 0 else 0.0
         cm = confusion_matrix(all_targets, all_preds)
+        self.model.to("cpu")
+        confusion_matrix_obj = ConfusionMatrix(cm.tolist())
+        accuracy_list = confusion_matrix_obj.getAccuracy()
+        f1_score_list = confusion_matrix_obj.getF1Score()
+        error_rate_list = confusion_matrix_obj.getErrorRate()
         
         return {
-            "accuracy": final_accuracy,
+            "accuracy": sum(accuracy_list)/len(accuracy_list) if len(accuracy_list) > 0 else 0,
+            "f1_score": sum(f1_score_list)/len(f1_score_list) if len(f1_score_list) > 0 else 0,
+            "error_rate": sum(error_rate_list)/len(error_rate_list) if len(error_rate_list) > 0 else 0,
             "confusion_matrix": cm.tolist(), 
             "timestamp": get_current_timestamp() 
         }
@@ -169,16 +195,18 @@ class GlobalModel():
 
     def predict(self, img_t):
         # Load gambar
-        img = Image.open("test.jpg").convert("RGB")
-        img_t = self.transform(img).unsqueeze(0)
+      
+        img_t = self.transform(img_t).unsqueeze(0)  # Tambahkan batch dimension
 
         with torch.no_grad():
             output = self.model(img_t)
             _, predicted = torch.max(output, 1)
 
-        label = ["glass", "paper", "cardboard", "plastic", "metal", "trash"]
+        label = ["Plastik", "Kertas", "Kaca", "Logam", "Kardus","Sampah "]
 
         print("Predicted class index:", predicted.item(), "Label:", label[predicted.item()])
+
+        return "Predicted class index:", predicted.item(), "Label:", label[predicted.item()]
 
 
     def convertWeightsToTensor(self, weightRecord):

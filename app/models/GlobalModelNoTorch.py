@@ -52,4 +52,7 @@ class  GlobalModel():
     
     def convertWeightsToTensor(self,weightRecord):
         return []
+    
+    def predict(self, img_t):
+        return "Predicted class index:"
         
