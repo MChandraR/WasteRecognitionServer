@@ -44,6 +44,10 @@ def dataset_loader(data_dir, batch_size=32, img_size=224, num_workers=2):
         for x in splits
     }
 
+    for samp in datasets.ImageFolder(os.path.join(data_dir, "test")).samples:
+        name = samp[0][-18:].find("/")
+        print(samp[0][-17+name:])
+
     dataloaders = {
         x: DataLoader(
             image_datasets[x], 
@@ -148,11 +152,14 @@ def evaluate_model(model, test_dataloader, class_names, device):
             
             outputs = model(inputs)
             _, preds = torch.max(outputs, 1)
+
             
             all_preds.extend(preds.cpu().numpy())
             all_targets.extend(labels.cpu().numpy())
             
     print("\n=== CLASSIFICATION REPORT ===")
+    # for pred in all_targets:
+    #     print(pred)
     print(classification_report(all_targets, all_preds, target_names=class_names))
 
 # ==========================================
@@ -171,7 +178,8 @@ if __name__ == '__main__':
     # 2. Inisialisasi Model (Contoh: Menggunakan EfficientNet-B0)
     print("Membangun model EfficientNet-B0...")
     # Menggunakan weights=models.EfficientNet_B0_Weights.DEFAULT menggantikan pretrained=True yang sudah deprecated
-    model = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.DEFAULT)
+    model = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.IMAGENET1K_V1)
+    #model = torch.load("best.pth", weights_only=False)
     
     # Modifikasi layer klasifikasi terakhir (Classifier Head) agar sesuai dengan jumlah kelas dataset kita
     num_ftrs = model.classifier[1].in_features
@@ -194,7 +202,7 @@ if __name__ == '__main__':
     # Praktik terbaik di PyTorch adalah menyimpan state_dict() daripada seluruh object model
     save_path = "best_model_state.pth"
     torch.save(model, save_path)
-    print(f"\n💾 Model berhasil disimpan di: {save_path}")
+    # print(f"\n💾 Model berhasil disimpan di: {save_path}")
     
     # (Opsional) Jika ingin menyimpan keseluruhan object model seperti cara Anda sebelumnya:
     # torch.save(model, "full_model.pth")

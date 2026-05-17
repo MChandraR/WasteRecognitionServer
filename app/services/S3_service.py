@@ -2,6 +2,8 @@ import boto3
 from botocore.exceptions import NoCredentialsError, ClientError
 import io
 from botocore.client import Config
+import os
+from pathlib import Path
 
 class S3Service:
     def __init__(self, aws_access_key, aws_secret_key, region_name='us-east-1', bucket_name = "waste-recognition-bucket"):
@@ -92,3 +94,51 @@ class S3Service:
             print(f"❌ Gagal mengambil model: {e}")
             return None
         
+    def download_directory(self, s3_folder, local_dir, bucket=None):
+        """
+        Mendownload semua file dari folder S3 ke direktori lokal secara rekursif.
+        """
+        if bucket is None:
+            bucket = self.bucket_name
+        
+        try:
+            # Pastikan folder lokal ada
+            Path(local_dir).mkdir(parents=True, exist_ok=True)
+            
+            # Paginator digunakan jika file dalam folder sangat banyak (>1000)
+            paginator = self.s3_client.get_paginator('list_objects_v2')
+            operation_parameters = {'Bucket': bucket, 'Prefix': s3_folder}
+            
+            print(f"📂 Memulai download dari s3://{bucket}/{s3_folder} ke {local_dir}...")
+            
+            file_count = 0
+            for page in paginator.paginate(**operation_parameters):
+                if 'Contents' not in page:
+                    print("⚠️ Folder kosong atau tidak ditemukan.")
+                    return False
+
+                for obj in page['Contents']:
+                    s3_key = obj['Key']
+                    
+                    # Abaikan jika key adalah folder itu sendiri (diakhiri '/')
+                    if s3_key.endswith('/'):
+                        continue
+                    
+                    # Tentukan path lokal (menjaga struktur sub-folder)
+                    relative_path = os.path.relpath(s3_key, s3_folder)
+                    local_file_path = os.path.join(local_dir, relative_path)
+                    
+                    # Buat sub-direktori lokal jika ada
+                    os.makedirs(os.path.dirname(local_file_path), exist_ok=True)
+                    
+                    # Download file
+                    self.s3_client.download_file(bucket, s3_key, local_file_path)
+                    print(f"  - Diunduh: {s3_key}")
+                    file_count += 1
+
+            print(f"✅ Selesai! {file_count} file berhasil diunduh ke {local_dir}.")
+            return True
+
+        except Exception as e:
+            print(f"❌ Gagal mendownload folder: {e}")
+            return False

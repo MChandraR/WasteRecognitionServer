@@ -212,3 +212,8 @@ myenv
 model
 
 dataset/
+*.png
+*.jpg
+*.jpeg
+*.zip
+*.pth
