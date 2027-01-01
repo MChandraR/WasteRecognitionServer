@@ -9,3 +9,5 @@ class ModelEvaluationDataResponse(BaseModel):
     precision : list[float]
     f1_score : list[float]
     confusion_matrix : list[list[float]]
+    model_version : Optional[str] = None
+    created_at : Optional[int] = None

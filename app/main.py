@@ -1,6 +1,9 @@
 import sys
 import traceback
 
+from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
+from app.services.GlobalModelInfoService import GlobalModelInfoService
+
 print("=== [PHASE 1] LAMBDA INIT: MODULE IMPORT START ===")
 try:
     from fastapi import FastAPI
@@ -38,19 +41,21 @@ try:
             logger.info("Initializing resources...")
             load_dotenv()  
             print(">>> [LIFESPAN] dotenv loaded.")
+            print("auto update model:", os.getenv("AUTO_UPDATE_MODEL", "false").lower() == "true")
 
             mongo_service = MongoDBService() 
             print(">>> [LIFESPAN] MongoDBService initialized.")
 
             classifierParamService = ClassifierParamService(ClassifierParamRepository(mongoDBSevice=mongo_service))
+            globalModelInfoService = GlobalModelInfoService(GlobalModelInfoRepository(mongoDBService=mongo_service))
             print(">>> [LIFESPAN] ClassifierParamService initialized.")
 
             aws_access_key = os.getenv("AWS_ACCESS_KEY")    
             aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-            s3_service = None #S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"))
+            s3_service = S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"), bucket_name=os.getenv("AWS_BUCKET"))
             print(">>> [LIFESPAN] S3Service initialized.")
 
-            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=s3_service)
+            global_model =  GlobalModel(classifierParamService=classifierParamService, globalModelInfoService=globalModelInfoService, s3_service=s3_service)
             print(">>> [LIFESPAN] GlobalModel initialized.")
 
             app.state.google_cloud_service = GoogleCloudService(

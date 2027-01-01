@@ -1,5 +1,5 @@
 from app.services.MongoDBServices import MongoDBService
-
+from bson import ObjectId
 
 class ClassifierParamRepository:
     def __init__(self, mongoDBSevice : MongoDBService):
@@ -14,3 +14,6 @@ class ClassifierParamRepository:
       
     def create(self, newParam):
         return self.database.insert_one(newParam)
+    
+    def delete_by_id(self, id : ObjectId):
+        return self.database.delete_one({ "_id" : id})

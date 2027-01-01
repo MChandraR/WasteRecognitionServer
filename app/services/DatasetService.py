@@ -10,7 +10,6 @@ class DatasetService:
         self.s3Service = s3_service
 
     async def upload_dataset_to_drive(self, file):
-        print(file)
         return await GoogleDriveService.upload_to_drive(
             credentials=self.google_cloud_service.authenticate(),
             file=file,

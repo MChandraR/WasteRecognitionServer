@@ -12,6 +12,10 @@ def TrainingRoute(router):
     @router.get("/api/training")
     async def index(response : Response, status  : Optional[str] = "", trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):
         return await TrainingSessionController.index(response=response, status=status, trainingService=trainingService, auth=auth)
+    
+    @router.delete("/api/training/{id}")
+    async def index(id : str, response : Response, trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):
+        return await TrainingSessionController.deleteTrainingData(id=id, response=response, trainignSessionService=trainingService, auth=auth)
 
     @router.get("/api/training/status")
     async def isTrainingSessionOpen(query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth), trainingService :TrainingSessionService= Depends(getTrainingSessionService), userService : UserService = Depends(getUserService)):

@@ -11,5 +11,6 @@ class TrainingSessionResponse(BaseModel):
     training_time : int
     energy_usage : list[int]
     memory_usage : list[int]
-    created_at: str
     status: str
+    model_version : str
+    created_at: int

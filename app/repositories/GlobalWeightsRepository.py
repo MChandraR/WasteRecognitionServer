@@ -47,3 +47,6 @@ class GlobalWeightsRepository:
         
     async def deleteAll(self):
         return self.database.delete_many({})
+    
+    def deleteOne(self, query : dict):
+        return self.database.delete_one(query)

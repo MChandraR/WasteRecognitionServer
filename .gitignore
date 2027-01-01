@@ -212,3 +212,15 @@ myenv
 model
 
 dataset/
+*.png
+*.jpg
+*.jpeg
+*.zip
+*.pth
+.DS_Store
+**/.DS_Store
+All Data/
+/All Data
+/All Data Copy
+client_dataset/
+dataset/
