@@ -1,3 +1,4 @@
+from typing import Optional
 import io
 
 from PIL import Image
@@ -14,6 +15,7 @@ from app.core.dependencies import getClassifierParamService, getUserService
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Depends, File, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from app.core.dependencies import getModelEvaluationService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
@@ -34,8 +36,34 @@ def GlobalModelRoute(router):
 
     #Route for global model weight (classifier) download
     @router.get("/api/model/classifier/weight")    
-    async def get_current_weight( response : Response, classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.getCurrentWeightForClient(response=response, classifierParamService = classifierParamSerivce, auth=auth)
+    async def get_current_weight(
+        response : Response,
+        classifierParamSerivce = Depends(getClassifierParamService),
+        globalModel : GlobalModel = Depends(getGlobalModel),
+        auth : HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getCurrentWeightForClient(
+            response=response,
+            classifierParamService=classifierParamSerivce,
+            globalModel=globalModel,
+            auth=auth,
+        )
+
+    @router.get("/api/model/classifier/weights")
+    async def get_all_classifier_weights(
+        response: Response,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+        classifierParamSerivce = Depends(getClassifierParamService),
+        auth: HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getAllClassifierWeights(
+            response=response,
+            classifierParamService=classifierParamSerivce,
+            scenario_id=scenario_id,
+            round_id=round_id,
+            auth=auth,
+        )
     
     @router.delete("/api/model/classifier/weight/{id}")    
     async def delete_classifier_param( id:str, response : Response, classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
@@ -70,4 +98,4 @@ def GlobalModelRoute(router):
     async def predict(response : Response, fileUpload : UploadFile = File,  globalModel : GlobalModel = Depends(getGlobalModel)):
         contents = await fileUpload.read()
         img = Image.open(io.BytesIO(contents)).convert("RGB")
-        return globalModel.predict(img)
+        return await run_in_threadpool(globalModel.predict, img)
