@@ -58,6 +58,14 @@ class ScenarioRepository:
             {"$push": {"rounds": round_data}},
         )
 
+    def updateScenario(self, scenario_id: str, update_fields: dict):
+        if not ObjectId.is_valid(scenario_id):
+            return None
+        return self.database.update_one(
+            {"_id": ObjectId(scenario_id)},
+            {"$set": update_fields},
+        )
+
     def deleteById(self, scenario_id: str):
         if not ObjectId.is_valid(scenario_id):
             return None

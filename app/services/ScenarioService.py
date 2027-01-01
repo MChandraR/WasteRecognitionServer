@@ -162,3 +162,24 @@ class ScenarioService:
         )
         self.repository.addRound(scenario_id, new_round.model_dump())
         return await self.getScenarioById(scenario_id)
+
+    async def renameScenario(
+        self,
+        scenario_id: str,
+        name: str,
+        description: Optional[str] = None,
+    ) -> Optional[dict]:
+        scenario = self.repository.getById(scenario_id)
+        if not scenario:
+            return None
+
+        cleaned_name = name.strip()
+        if not cleaned_name:
+            raise ValueError("Nama skenario tidak boleh kosong.")
+
+        update_fields = {"name": cleaned_name}
+        if description is not None:
+            update_fields["description"] = description.strip()
+
+        self.repository.updateScenario(scenario_id, update_fields)
+        return await self.getScenarioById(scenario_id)

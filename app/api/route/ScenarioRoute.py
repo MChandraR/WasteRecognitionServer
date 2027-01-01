@@ -7,7 +7,11 @@ from app.core.dependencies import (
     getModelEvaluationService,
     getScenarioService,
 )
-from app.models.api_request.ScenarioRequest import CreateRoundRequest, CreateScenarioRequest
+from app.models.api_request.ScenarioRequest import (
+    CreateRoundRequest,
+    CreateScenarioRequest,
+    RenameScenarioRequest,
+)
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.ScenarioService import ScenarioService
@@ -83,6 +87,22 @@ def ScenarioRoute(router):
         scenarioService: ScenarioService = Depends(getScenarioService),
     ):
         return await ScenarioController.createRound(
+            scenario_id=scenario_id,
+            body=body,
+            response=response,
+            scenarioService=scenarioService,
+            auth=auth,
+        )
+
+    @router.patch("/api/scenarios/{scenario_id}")
+    async def rename_scenario(
+        scenario_id: str,
+        body: RenameScenarioRequest,
+        response: Response,
+        auth: HTTPAuthorizationCredentials = Depends(auth),
+        scenarioService: ScenarioService = Depends(getScenarioService),
+    ):
+        return await ScenarioController.renameScenario(
             scenario_id=scenario_id,
             body=body,
             response=response,
