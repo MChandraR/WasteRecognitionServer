@@ -53,9 +53,14 @@ class TrainingSessionController:
         )
     
     @staticmethod
-    async def getDistributedTrainingLabel( response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+    async def getDistributedTrainingLabel(
+        response : Response,
+        auth : HTTPAuthorizationCredentials,
+        trainingSessionService : TrainingSessionService,
+        scenario_id : Optional[str] = None,
+    ):
         verify_jwt_access_token(auth)
-        distributedTraininglabel = await trainingSessionService.getDistributedLabelFromTraining()
+        distributedTraininglabel = await trainingSessionService.getDistributedLabelFromTraining(scenario_id=scenario_id)
 
         response.status_code = status.HTTP_200_OK if distributedTraininglabel else  status.HTTP_400_BAD_REQUEST 
 
@@ -66,10 +71,15 @@ class TrainingSessionController:
         )
     
     @staticmethod
-    async def getTotalCountOfTrainingSession(response : Response, auth : HTTPAuthorizationCredentials, trainingSessionService : TrainingSessionService):
+    async def getTotalCountOfTrainingSession(
+        response : Response,
+        auth : HTTPAuthorizationCredentials,
+        trainingSessionService : TrainingSessionService,
+        scenario_id : Optional[str] = None,
+    ):
         verify_jwt_access_token(auth)
 
-        totalTrainingCount : TotalTrainingCountModel = await trainingSessionService.getTotalCountOfTrainingSessionBasedOnStatus()
+        totalTrainingCount : TotalTrainingCountModel = await trainingSessionService.getTotalCountOfTrainingSessionBasedOnStatus(scenario_id=scenario_id)
 
         response.status_code = status.HTTP_200_OK if totalTrainingCount else status.HTTP_500_INTERNAL_SERVER_ERROR
         return ResponseBody[TotalTrainingSessionCountModel](
