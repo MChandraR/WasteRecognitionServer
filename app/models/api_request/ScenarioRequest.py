@@ -9,3 +9,8 @@ class CreateScenarioRequest(BaseModel):
 
 class CreateRoundRequest(BaseModel):
     round_number: Optional[int] = None
+
+
+class RenameScenarioRequest(BaseModel):
+    name: str
+    description: Optional[str] = None

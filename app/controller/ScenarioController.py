@@ -2,7 +2,11 @@ from fastapi import HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.core.auth import verify_jwt_access_token
-from app.models.api_request.ScenarioRequest import CreateRoundRequest, CreateScenarioRequest
+from app.models.api_request.ScenarioRequest import (
+    CreateRoundRequest,
+    CreateScenarioRequest,
+    RenameScenarioRequest,
+)
 from app.models.api_response.ResponseBody import ResponseBody
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.ModelEvaluationService import ModelEvaluationService
@@ -102,5 +106,31 @@ class ScenarioController:
         return ResponseBody(
             status=201,
             message="Berhasil membuat ronde baru.",
+            data=updated,
+        )
+
+    @staticmethod
+    async def renameScenario(
+        scenario_id: str,
+        body: RenameScenarioRequest,
+        response: Response,
+        scenarioService: ScenarioService,
+        auth: HTTPAuthorizationCredentials,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+        try:
+            updated = await scenarioService.renameScenario(
+                scenario_id=scenario_id,
+                name=body.name,
+                description=body.description,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        if not updated:
+            raise HTTPException(status_code=404, detail="Skenario tidak ditemukan.")
+        response.status_code = status.HTTP_200_OK
+        return ResponseBody(
+            status=200,
+            message="Berhasil mengubah nama skenario.",
             data=updated,
         )
