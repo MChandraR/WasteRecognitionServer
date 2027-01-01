@@ -101,20 +101,25 @@ class TrainingSessionService:
             sessionData.setdefault("round_number", round_number)
         return  self.training_repository.create(sessionData)
     
-    async def getTotalCountOfTrainingSessionBasedOnStatus(self) -> TotalTrainingCountModel:
-        totalTrainingCount = self.training_repository.agregate([
-            {
-                "$group": {
-                    "_id": None,
-                    "total_pending": {
-                        "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
-                    },
-                    "total_trained": {
-                        "$sum": {"$cond": [{"$eq": ["$status", "trained"]}, 1, 0]}
-                    }
+    async def getTotalCountOfTrainingSessionBasedOnStatus(self, scenario_id: Optional[str] = None) -> TotalTrainingCountModel:
+        pipeline = []
+        if scenario_id:
+            pipeline.append({"$match": {"scenario_id": scenario_id}})
+        pipeline.append({
+            "$group": {
+                "_id": None,
+                "total_pending": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
+                },
+                "total_trained": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "trained"]}, 1, 0]}
                 }
             }
-        ]).to_list()
+        })
+        totalTrainingCount = self.training_repository.agregate(pipeline).to_list()
+
+        if not totalTrainingCount:
+            return TotalTrainingCountModel(total_pending=0, total_trained=0)
 
         return TotalTrainingCountModel(
             total_pending=totalTrainingCount[0]["total_pending"],
@@ -257,12 +262,14 @@ class TrainingSessionService:
         ]
         return trainingProgress
     
-    async def getDistributedLabelFromTraining(self) -> TrainingLabelCount:
-        distributedLabelCount = self.training_repository.fetchByQueryandField( { "status" : "trained"}, { "label_count" : 1}).to_list()
-        matrix = [ data["label_count"] for data in distributedLabelCount]
+    async def getDistributedLabelFromTraining(self, scenario_id: Optional[str] = None) -> TrainingLabelCount:
+        query = {"status": "trained"}
+        if scenario_id:
+            query["scenario_id"] = scenario_id
+        distributedLabelCount = self.training_repository.fetchByQueryandField(query, {"label_count": 1}).to_list()
+        matrix = [data["label_count"] for data in distributedLabelCount if data.get("label_count")]
 
-        distributedLabel = [sum(labelList) for labelList in zip(*matrix)]
-        print(distributedLabel)
+        distributedLabel = [sum(labelList) for labelList in zip(*matrix)] if matrix else [0, 0, 0, 0, 0, 0]
 
         return TrainingLabelCount(
             label_count=distributedLabel

@@ -40,12 +40,12 @@ def TrainingRoute(router):
         return await TrainingSessionController.getTrainingProgress(response=response,auth=auth,trainingSessionService=trainingService)
     
     @router.get("/api/training/label")
-    async def getDistributedTrainingLabel(response:Response, auth : HTTPAuthorizationCredentials = Depends(auth), trainingService : TrainingSessionService = Depends(getTrainingSessionService)):
-        return await TrainingSessionController.getDistributedTrainingLabel(response=response, auth=auth, trainingSessionService=trainingService)
+    async def getDistributedTrainingLabel(response:Response, scenario_id: Optional[str] = None, auth : HTTPAuthorizationCredentials = Depends(auth), trainingService : TrainingSessionService = Depends(getTrainingSessionService)):
+        return await TrainingSessionController.getDistributedTrainingLabel(response=response, auth=auth, trainingSessionService=trainingService, scenario_id=scenario_id)
     
     @router.get("/api/training/count")
-    async def getTotalCountOfTraining(response : Response, auth : HTTPAuthorizationCredentials = Depends(auth), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService)):
-        return await TrainingSessionController.getTotalCountOfTrainingSession(response=response, auth=auth, trainingSessionService=trainingSessionService)
+    async def getTotalCountOfTraining(response : Response, scenario_id: Optional[str] = None, auth : HTTPAuthorizationCredentials = Depends(auth), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService)):
+        return await TrainingSessionController.getTotalCountOfTrainingSession(response=response, auth=auth, trainingSessionService=trainingSessionService, scenario_id=scenario_id)
 
     @router.get("/api/training/ready")
     async def getUserCountForAveraing(response : Response , auth : HTTPAuthorizationCredentials = Depends(auth), trainingSesssionService : TrainingSessionService = Depends(getTrainingSessionService)):
