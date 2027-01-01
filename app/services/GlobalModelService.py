@@ -59,6 +59,13 @@ class GlobalModelService:
                     "init_accuracy" : param.init_accuracy,
                     "final_accuracy" : param.final_accuracy,
                     "local_accuracy" : param.local_accuracy,
+                    "pure_training_time" : param.pure_training_time,
+                    "native_memory_usage" : param.native_memory_usage,
+                    "cpu_usage" : param.cpu_usage,
+                    "battery_voltage_mv" : param.battery_voltage_mv,
+                    "upload_bytes" : param.upload_bytes,
+                    "download_bytes" : param.download_bytes,
+                    "download_latency_ms" : param.download_latency_ms,
                     "created_at" : get_current_timestamp()
                 })
                 if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry.", None
