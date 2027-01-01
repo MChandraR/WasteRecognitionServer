@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from bson import ObjectId
 import datetime
@@ -8,6 +8,7 @@ from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
 from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
 from app.utils.DataUtil import mongo_to_dict
+from app.utils.ScenarioContextUtil import get_active_scenario_context
 
 class TrainingSessionService:
     def __init__(self, training_repository: TrainingRepository):
@@ -91,6 +92,13 @@ class TrainingSessionService:
         
 
     async def createTrainingSession(self, sessionData: TrainingSessionModel):
+        if isinstance(sessionData, dict):
+            scenario_id, round_id, round_number = get_active_scenario_context(
+                self.training_repository.database.database
+            )
+            sessionData.setdefault("scenario_id", scenario_id)
+            sessionData.setdefault("round_id", round_id)
+            sessionData.setdefault("round_number", round_number)
         return  self.training_repository.create(sessionData)
     
     async def getTotalCountOfTrainingSessionBasedOnStatus(self) -> TotalTrainingCountModel:
@@ -134,10 +142,19 @@ class TrainingSessionService:
         has_pending = len(trainingSessionList) > 0
         return has_pending
     
-    async def getTrainingSessionForUser(self, user_id: str, user_role : str, status : str) -> List[TrainingSessionModel]:
-        query = {}
+    async def getTrainingSessionForUser(
+        self,
+        user_id: str,
+        user_role : str,
+        status : str,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+    ) -> List[TrainingSessionModel]:
+        query = {}  
         if status and status != "" : query["status"] = status
         if user_id and user_id != "" and  user_role != "admin" : query["user_id"] = user_id
+        if scenario_id: query["scenario_id"] = scenario_id
+        if round_id: query["round_id"] = round_id
         trainingSessionCursor = self.training_repository.fetchByQuery(query=query)
         trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
         return [ 
@@ -148,13 +165,20 @@ class TrainingSessionService:
                 label_count = session["label_count"],
                 weight_id=str(session["weight_id"]),
                 status=session["status"],
-                last_loss=session["last_loss"],
-                loss=session["loss"],
+                init_loss=session["init_loss"],
+                training_loss=session["training_loss"],
+                final_loss=session["final_loss"],
                 training_time=session["training_time"],
                 memory_usage=session["memory_usage"],
                 energy_usage=session["energy_usage"],
                 model_version=session["model_version"],
-                created_at=session["created_at"]
+                init_accuracy=session["init_accuracy"],
+                final_accuracy=session["final_accuracy"],
+                local_accuracy=session["local_accuracy"],
+                created_at=session["created_at"],
+                scenario_id=session.get("scenario_id"),
+                round_id=session.get("round_id"),
+                round_number=session.get("round_number"),
             ) for session in
             mongo_to_dict(trainingSessionList) ]
     
@@ -195,14 +219,18 @@ class TrainingSessionService:
                     "weight_id" : 1,
                     "num_data" : 1,
                     "label_count" : 1,
-                    "last_loss" : 1,
-                    "loss" : 1,
+                    "init_loss" : 1,
+                    "training_loss" : 1,
+                    "final_loss" : 1,
                     "training_time" : 1,
                     "memory_usage" : 1,
                     "energy_usage" : 1,
                     "status" : 1,
                     "user_id" : 1,
                     "session_id" : 1,
+                    "init_accuracy" : 1,
+                    "final_accuracy" : 1,
+                    "local_accuracy" : 1,
                     "model_version" : 1,
                     "created_at" : 1
                 },
