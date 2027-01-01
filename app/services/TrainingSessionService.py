@@ -179,6 +179,13 @@ class TrainingSessionService:
                 scenario_id=session.get("scenario_id"),
                 round_id=session.get("round_id"),
                 round_number=session.get("round_number"),
+                pure_training_time=session.get("pure_training_time"),
+                native_memory_usage=session.get("native_memory_usage"),
+                cpu_usage=session.get("cpu_usage"),
+                battery_voltage_mv=session.get("battery_voltage_mv"),
+                upload_bytes=session.get("upload_bytes"),
+                download_bytes=session.get("download_bytes"),
+                download_latency_ms=session.get("download_latency_ms"),
             ) for session in
             mongo_to_dict(trainingSessionList) ]
     
