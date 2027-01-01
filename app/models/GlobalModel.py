@@ -20,6 +20,7 @@ import tempfile
 from torchvision import transforms
 from app.utils.ConfusionMatrix import ConfusionMatrix
 
+
 class GlobalModel():
     def __init__(self, classifierParamService : ClassifierParamService, globalModelInfoService : GlobalModelInfoService = None, s3_service : S3Service = None ):
         self.backboneBuffer = None
@@ -32,7 +33,7 @@ class GlobalModel():
         ])
         device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-        model_source = s3_service.download_obj(bucket=s3_service.bucket_name, object_name="models/model.pth") if s3_service is not None else "model/model.pth"
+        model_source = s3_service.download_obj(bucket=s3_service.bucket_name, object_name="models/model.pth") if s3_service is not None and True  else "model_fixed_production.pth"
         self.model = torch.load(model_source, map_location=device, weights_only=False)
         self.model.eval()
         # self.backboneBuffer = self.getBackboneModdel()
@@ -78,11 +79,11 @@ class GlobalModel():
         try:
             loop = asyncio.get_running_loop()
             loop.create_task(self.saveClassifierParams())
-            self.saveTorchModel()
+            # self.saveTorchModel()
             #self.saveBackboneModel()
         except RuntimeError: 
             asyncio.run(self.saveClassifierParams())
-            self.saveTorchModel()
+            # self.saveTorchModel()
             #self.saveBackboneModel()
         return True  
 
@@ -143,7 +144,7 @@ class GlobalModel():
 
     def evaluateModel(self):
         self.model.eval()
-        dataloader = dataset_loader("dataset", batch_size=32, img_size=224, shuffle=True, num_workers=8, mode="test")[0]["test"]
+        dataloader = dataset_loader("dataset", batch_size=32, img_size=224, shuffle=True, mode="test")[0]["test"]
         loss_fn = nn.CrossEntropyLoss()
         
         device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
@@ -153,6 +154,9 @@ class GlobalModel():
 
         count = 0
         total_accuracy = 0.0
+        total_loss = 0.0
+        total_samples = 0  # <--- Tambahkan counter untuk melacak total sampel data asli
+        labels = []
 
         all_preds = []
         all_targets = []
@@ -168,6 +172,12 @@ class GlobalModel():
                 loss = loss_fn(output, target)                
                 preds = output.argmax(dim=1)
                 
+                # --- PERUBAHAN DI SINI ---
+                # Kalikan rata-rata loss batch dengan jumlah sampel riil di batch tersebut
+                total_loss += loss.item() * data.size(0)
+                total_samples += data.size(0)  # Akumulasikan jumlah data yang diproses
+                # -------------------------
+                
                 all_preds.extend(preds.cpu().numpy())
                 all_targets.extend(target.cpu().numpy())
                 
@@ -175,6 +185,11 @@ class GlobalModel():
                 total_accuracy += accuracy
                 print(accuracy)
                     
+        # --- PERUBAHAN DI SINI ---
+        # Bagi dengan total_samples (508), bukan dengan total batch (16)
+        loss = total_loss / total_samples if total_samples > 0 else 0.0
+        # -------------------------
+        
         final_accuracy = total_accuracy / count if count > 0 else 0.0
         cm = confusion_matrix(all_targets, all_preds)
         self.model.to("cpu")
@@ -184,10 +199,11 @@ class GlobalModel():
         error_rate_list = confusion_matrix_obj.getErrorRate()
         
         return {
-            "accuracy": sum(accuracy_list)/len(accuracy_list) if len(accuracy_list) > 0 else 0,
+            "accuracy": final_accuracy,
             "f1_score": sum(f1_score_list)/len(f1_score_list) if len(f1_score_list) > 0 else 0,
             "error_rate": sum(error_rate_list)/len(error_rate_list) if len(error_rate_list) > 0 else 0,
             "confusion_matrix": cm.tolist(), 
+            "loss" : loss,  # Sekarang nilai loss ini akan sinkron dengan val loss dari train_model
             "timestamp": get_current_timestamp() 
         }
         

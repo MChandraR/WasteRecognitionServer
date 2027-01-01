@@ -17,7 +17,12 @@ class GlobalModelInfoService:
 
     
     async def getModelInfo(self) -> GlobalModelInfoModel :
-        return self.globalModelInfoRepository.get_global_model_info()
+        model_info = self.globalModelInfoRepository.get_global_model_info() 
+        accuracy = model_info.get("accuracy", "0")
+        last_updated = model_info.get("last_updated", "0")
+        model_info["accuracy"] =  accuracy if accuracy != "-" else "0"
+        model_info["last_updated"] = last_updated if last_updated != "-" else "0"
+        return model_info
 
     async def updateModelInfo(self, new_info: GlobalModelInfoModel) -> GlobalModelInfoModel:
         updated_info = self.globalModelInfoRepository.update_global_model_info(new_info if type(new_info) is dict else new_info.model_dump())

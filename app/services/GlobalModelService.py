@@ -47,13 +47,18 @@ class GlobalModelService:
                     "weight_id": newWeightEntry["id"], 
                     "num_data" : param.num_sample,
                     "label_count" : param.label_count,
-                    "last_loss" : param.last_loss,
-                    "loss" : param.loss,
+                    "init_loss" : param.init_loss,
+                    "training_loss" : param.training_loss,
+                    "final_loss" : param.final_loss,
                     "status": "pending",
+                    "learning_rate" : param.learning_rate,
                     "training_time" : param.training_time,
                     "memory_usage" : param.memory_usage,
                     "energy_usage" : param.energy_usage,
                     "model_version" : model_version,
+                    "init_accuracy" : param.init_accuracy,
+                    "final_accuracy" : param.final_accuracy,
+                    "local_accuracy" : param.local_accuracy,
                     "created_at" : get_current_timestamp()
                 })
                 if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry.", None
@@ -118,13 +123,14 @@ class GlobalModelService:
         ]
 
         client_state_dict_list = globalModel.convertWeightsToTensor(mapped_weightList)
-        new_global_state_dict = globalModel.FederatedAveraging(client_state_dict_list)
+        await asyncio.to_thread(globalModel.FederatedAveraging, client_state_dict_list)
         await trainingSessionService.updateSessionStatus(listOfPendingId, "trained")
         globalModelnfo = await globalModelInfoService.getModelInfo()
         version = int(globalModelnfo["model_version"].split(".")[0]) + 1
         globalModelnfo["model_version"] = f"{version}.0.0"
-        globalModel.saveTorchModel(object_name=f"models/v{version}/model.pth")
-        #globalModel.saveTorchModel(object_name =f"models/model.pth")
+        await asyncio.to_thread(globalModel.saveTorchModel, object_name=f"models/v{version}/model.pth")
+        globalModel.s3_service.copy_object(source_key=f"models/v{version}/model.pth", dest_key="models/model.pth")
+        #await asyncio.to_thread(globalModel.saveTorchModel, object_name =f"models/model.pth")
         await globalModelInfoService.updateModelInfo(globalModelnfo)
 
         return 200, "Berhasil mengupdate model global"

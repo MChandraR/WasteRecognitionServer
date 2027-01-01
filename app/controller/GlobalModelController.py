@@ -1,3 +1,4 @@
+from typing import Optional
 import os
 from fastapi import status
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
@@ -22,6 +23,7 @@ from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.UserService import UserService
 from app.services.ClassifierParamService import ClassifierParamService
 from app.models.RawWeightModel import RawWeightModel
+from fastapi.concurrency import run_in_threadpool
 
 class GlobalModelController:
     @staticmethod
@@ -30,14 +32,46 @@ class GlobalModelController:
 
     #Fungsi for donwload classifier weights and bias
     @staticmethod
-    async def getCurrentWeightForClient(response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
+    async def getCurrentWeightForClient(
+        response : Response,
+        classifierParamService : ClassifierParamService,
+        globalModel : Optional[GlobalModel] = None,
+        auth : HTTPAuthorizationCredentials = None,
+    ):
         verify_jwt_access_token(auth)
         classifierParams = await classifierParamService.getLatestClassifierParam()
+        if not classifierParams and globalModel is not None:
+            await globalModel.saveClassifierParams()
+            classifierParams = await classifierParamService.getLatestClassifierParam()
+
         response.status_code = status.HTTP_200_OK if classifierParams else status.HTTP_400_BAD_REQUEST
         return ResponseBody[ClassifierParamModel](
             status=response.status_code,
             message="Berhasil mendapatkan Classifier parameter " if classifierParams else "Gagal mendapatkan data classifier param",
             data=classifierParams
+        )
+
+    @staticmethod
+    async def getAllClassifierWeights(
+        response: Response,
+        classifierParamService: ClassifierParamService,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+        auth: HTTPAuthorizationCredentials = None,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+        params = await classifierParamService.getAllClassifierParam(
+            scenario_id=scenario_id,
+            round_id=round_id,
+        )
+        for item in params:
+            if "_id" in item:
+                item["_id"] = str(item["_id"])
+        response.status_code = status.HTTP_200_OK
+        return ResponseBody(
+            status=200,
+            message="Berhasil mengambil daftar classifier param",
+            data=params,
         )
     
     @staticmethod
@@ -120,9 +154,9 @@ class GlobalModelController:
     @staticmethod
     async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService, auth : HTTPAuthorizationCredentials):
         verify_jwt_access_token(auth, adminonly=True)
-        evaluationResult = globalModel.evaluateModel()
+        evaluationResult = await run_in_threadpool(globalModel.evaluateModel)
         globalModelnfo = await globalModelInfoService.getModelInfo()
-        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"], globalModelInfoService=globalModelInfoService)
+        await modelEvaluationService.createModelEvaluation(evaluationResult["loss"], evaluationResult["confusion_matrix"], globalModelInfoService=globalModelInfoService)
         await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
             id="",
             model_name="EfficientNetB0",

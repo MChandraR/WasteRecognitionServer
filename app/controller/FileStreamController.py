@@ -29,6 +29,6 @@ class FileStreamController:
 
     @staticmethod
     async def download_dataset(version : str, datasetService : DatasetService):
-        return datasetService.s3Service.download_directory(f"datasets/v{version}", f"./client_dataset/{version}")
+        return datasetService.s3Service.download_directory(f"old/Pengujian Ke-27 E=5 Lr=0,001 5 Client (Balance Dataset)/datasets/v{version}", f"./client_dataset/{version}")
 
         

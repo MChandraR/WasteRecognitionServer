@@ -6,7 +6,7 @@ import os
 from app.helper.AuthError import InvalidTokenError, NoTokenProvidedError, NotPermittedError
 from fastapi.security import HTTPAuthorizationCredentials
 
-def create_jwt_access_token(data: dict, expires_delta: Optional[timedelta] = timedelta(minutes=60)):
+def create_jwt_access_token(data: dict, expires_delta: Optional[timedelta] = timedelta(hours=6)):
     to_encode = data.copy()
     expire = datetime.utcnow() + expires_delta
     to_encode.update({"exp": expire})
