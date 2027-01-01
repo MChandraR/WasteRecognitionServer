@@ -142,3 +142,75 @@ class S3Service:
         except Exception as e:
             print(f"❌ Gagal mendownload folder: {e}")
             return False
+
+    def copy_object(self, source_key, dest_key, source_bucket=None, dest_bucket=None):
+        """
+        Menyalin objek S3 dari satu lokasi/nama ke lokasi/nama baru (bisa dalam bucket yang sama atau berbeda).
+        """
+        if source_bucket is None: source_bucket = self.bucket_name
+        if dest_bucket is None: dest_bucket = self.bucket_name
+
+        try:
+            copy_source = {
+                'Bucket': source_bucket,
+                'Key': source_key
+            }
+            
+            self.s3_client.copy_object(
+                CopySource=copy_source,
+                Bucket=dest_bucket,
+                Key=dest_key
+            )
+            print(f"✅ Objek berhasil disalin dari s3://{source_bucket}/{source_key} ke s3://{dest_bucket}/{dest_key}")
+            return True
+        except ClientError as e:
+            print(f"❌ Kesalahan S3 saat menyalin objek: {e}")
+            return False
+        except Exception as e:
+            print(f"❌ Gagal menyalin objek: {e}")
+            return False
+
+    def move_directory(self, source_prefix: str, dest_prefix: str, bucket=None) -> int:
+        """
+        Memindahkan seluruh objek dari source_prefix ke dest_prefix di bucket S3.
+        """
+        if bucket is None:
+            bucket = self.bucket_name
+
+        source_prefix = source_prefix.rstrip("/") + "/"
+        dest_prefix = dest_prefix.rstrip("/") + "/"
+
+        paginator = self.s3_client.get_paginator("list_objects_v2")
+        moved_count = 0
+        keys_to_delete = []
+
+        for page in paginator.paginate(Bucket=bucket, Prefix=source_prefix):
+            for obj in page.get("Contents", []):
+                s3_key = obj["Key"]
+                if s3_key.endswith("/"):
+                    continue
+
+                relative_key = s3_key[len(source_prefix):]
+                dest_key = f"{dest_prefix}{relative_key}"
+                if not self.copy_object(s3_key, dest_key, bucket, bucket):
+                    raise RuntimeError(f"Gagal menyalin {s3_key} ke {dest_key}")
+                keys_to_delete.append({"Key": s3_key})
+                moved_count += 1
+
+        # Hapus objek asal secara batch (maks 1000 per request)
+        for i in range(0, len(keys_to_delete), 1000):
+            batch = keys_to_delete[i : i + 1000]
+            self.s3_client.delete_objects(Bucket=bucket, Delete={"Objects": batch})
+
+        return moved_count
+
+    def reset_models_from_default(self, bucket=None) -> bool:
+        """
+        Menyalin base_model.pth -> models/model.pth dan backbone.ptl -> models/backbone.ptl dari folder default/.
+        """
+        if bucket is None:
+            bucket = self.bucket_name
+
+        ok_model = self.copy_object("default/base_model.pth", "models/model.pth", bucket, bucket)
+        ok_backbone = self.copy_object("default/backbone.ptl", "models/backbone.ptl", bucket, bucket)
+        return ok_model and ok_backbone
