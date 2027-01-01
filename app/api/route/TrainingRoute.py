@@ -10,8 +10,22 @@ auth = HTTPBearer(auto_error=False)
 
 def TrainingRoute(router):
     @router.get("/api/training")
-    async def index(response : Response, status  : Optional[str] = "", trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):
-        return await TrainingSessionController.index(response=response, status=status, trainingService=trainingService, auth=auth)
+    async def index(
+        response : Response,
+        status : Optional[str] = "",
+        scenario_id : Optional[str] = None,
+        round_id : Optional[str] = None,
+        trainingService: TrainingSessionService = Depends(getTrainingSessionService),
+        auth: HTTPAuthorizationCredentials = Depends(auth),
+    ):
+        return await TrainingSessionController.index(
+            response=response,
+            status=status,
+            trainingService=trainingService,
+            auth=auth,
+            scenario_id=scenario_id,
+            round_id=round_id,
+        )
     
     @router.delete("/api/training/{id}")
     async def index(id : str, response : Response, trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):

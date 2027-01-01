@@ -45,6 +45,9 @@ try:
 
             mongo_service = MongoDBService() 
             print(">>> [LIFESPAN] MongoDBService initialized.")
+            db = mongo_service.get_db()
+            for col_name in ("training_sessions", "model_evaluation", "classifier_param"):
+                db[col_name].create_index([("scenario_id", 1), ("round_id", 1)], background=True)
 
             classifierParamService = ClassifierParamService(ClassifierParamRepository(mongoDBSevice=mongo_service))
             globalModelInfoService = GlobalModelInfoService(GlobalModelInfoRepository(mongoDBService=mongo_service))

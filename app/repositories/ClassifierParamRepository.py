@@ -6,8 +6,8 @@ class ClassifierParamRepository:
         self.container_name = "classifier_param"
         self.database = mongoDBSevice.get_db()[self.container_name]
 
-    def getAll(self):
-        return self.database.find()
+    def getAll(self, query: dict = None):
+        return self.database.find(query or {})
     
     def getLatest(self):
         return self.database.find_one(sort=[("_id", -1)])  

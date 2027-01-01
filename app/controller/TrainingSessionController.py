@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from fastapi.params import Depends
 from fastapi.security import HTTPAuthorizationCredentials
@@ -19,9 +19,22 @@ from fastapi import Response, status
 
 class TrainingSessionController:
     @staticmethod
-    async def index(response: Response, status : str, trainingService: TrainingSessionService, auth: HTTPAuthorizationCredentials = Depends(auth)) -> ResponseBody[TrainingSessionModel]:
+    async def index(
+        response: Response,
+        status : str,
+        trainingService: TrainingSessionService,
+        auth: HTTPAuthorizationCredentials = Depends(auth),
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+    ) -> ResponseBody[TrainingSessionModel]:
         user_auth = verify_jwt_access_token(auth)
-        trainingSessionData = await trainingService.getTrainingSessionForUser(user_auth["user_id"],user_auth["role"], status)
+        trainingSessionData = await trainingService.getTrainingSessionForUser(
+            user_auth["user_id"],
+            user_auth["role"],
+            status,
+            scenario_id=scenario_id,
+            round_id=round_id,
+        )
         return ResponseBody[List[TrainingSessionModel]](
             status=200,
             message="Successfully retrieved training session data",
