@@ -66,6 +66,7 @@ class GlobalModelService:
                     "upload_bytes" : param.upload_bytes,
                     "download_bytes" : param.download_bytes,
                     "download_latency_ms" : param.download_latency_ms,
+                    "dataset_seed" : param.dataset_seed,
                     "created_at" : get_current_timestamp()
                 })
                 if newWeightEntry is None or newWeight is None : return 500, "Cannot create new weight entry.", None

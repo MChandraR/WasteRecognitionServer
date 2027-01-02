@@ -191,6 +191,7 @@ class TrainingSessionService:
                 upload_bytes=session.get("upload_bytes"),
                 download_bytes=session.get("download_bytes"),
                 download_latency_ms=session.get("download_latency_ms"),
+                dataset_seed=session.get("dataset_seed"),
             ) for session in
             mongo_to_dict(trainingSessionList) ]
     
