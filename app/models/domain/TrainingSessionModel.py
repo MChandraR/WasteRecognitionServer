@@ -32,3 +32,4 @@ class TrainingSessionModel(BaseModel):
     upload_bytes : Optional[int] = None
     download_bytes : Optional[int] = None
     download_latency_ms : Optional[int] = None
+    dataset_seed : Optional[int] = None
