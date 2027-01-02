@@ -1,6 +1,9 @@
 import sys
 import traceback
 
+from app.repositories.GlobalModelInfoRepository import GlobalModelInfoRepository
+from app.services.GlobalModelInfoService import GlobalModelInfoService
+
 print("=== [PHASE 1] LAMBDA INIT: MODULE IMPORT START ===")
 try:
     from fastapi import FastAPI
@@ -20,6 +23,7 @@ try:
     from app.services.S3_service import S3Service
     from app.services.ClassifierParamService import ClassifierParamService
     from app.repositories.ClassifierParamRepository import ClassifierParamRepository
+    from app.services.JobQueueService import JobQueueService
     print("-> Custom app modules imported successfully.")
 except Exception as e:
     print(f"!!! [CRITICAL ERROR] Failed during imports: {e}")
@@ -38,19 +42,24 @@ try:
             logger.info("Initializing resources...")
             load_dotenv()  
             print(">>> [LIFESPAN] dotenv loaded.")
+            print("auto update model:", os.getenv("AUTO_UPDATE_MODEL", "false").lower() == "true")
 
             mongo_service = MongoDBService() 
             print(">>> [LIFESPAN] MongoDBService initialized.")
+            db = mongo_service.get_db()
+            for col_name in ("training_sessions", "model_evaluation", "classifier_param"):
+                db[col_name].create_index([("scenario_id", 1), ("round_id", 1)], background=True)
 
             classifierParamService = ClassifierParamService(ClassifierParamRepository(mongoDBSevice=mongo_service))
+            globalModelInfoService = GlobalModelInfoService(GlobalModelInfoRepository(mongoDBService=mongo_service))
             print(">>> [LIFESPAN] ClassifierParamService initialized.")
 
             aws_access_key = os.getenv("AWS_ACCESS_KEY")    
             aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-            s3_service = None #S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"))
+            s3_service = S3Service(aws_access_key=aws_access_key, aws_secret_key=aws_secret_key, region_name=os.getenv("AWS_REGION_NAME"), bucket_name=os.getenv("AWS_BUCKET"))
             print(">>> [LIFESPAN] S3Service initialized.")
 
-            global_model = GlobalModel(classifierParamService=classifierParamService, s3_service=s3_service)
+            global_model =  GlobalModel(classifierParamService=classifierParamService, globalModelInfoService=globalModelInfoService, s3_service=s3_service)
             print(">>> [LIFESPAN] GlobalModel initialized.")
 
             app.state.google_cloud_service = GoogleCloudService(
@@ -65,6 +74,7 @@ try:
             app.state.mongo_service = mongo_service 
             app.state.global_model = global_model
             app.state.classifier_param_service = classifierParamService
+            app.state.job_manager = JobQueueService()
             
             print(">>> [LIFESPAN] SUCCESS: MongoDB Connected & All states saved!")
         except Exception as e:

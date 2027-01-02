@@ -1,10 +1,14 @@
+from typing import Optional
 import os
-import io, base64, torch
 from fastapi import status
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, Response
 from app.models.WeightUpdateModel import WeightUpdateModel
+from app.models.api_response.ClassifierUpdateResponse import ClassifierUpdateResponse
 from app.models.api_response.GlobalModelInfoModel import GlobalModelInfoModel
+from app.models.api_response.GlobalModelWeightDeleteionResponse import GlobalModelWeightDeletionResponse
+from app.models.api_response.WeightAddResponse import WeightAddResponse
 from app.models.api_response.ResponseBody import ResponseBody
+from app.models.domain.ServiceResult import ServiceResult
 from app.services.GlobalModelInfoService import GlobalModelInfoService
 from app.services.GlobalModelService import GlobalModelService
 from app.core.dependencies import getGlobalModel 
@@ -18,37 +22,74 @@ from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.UserService import UserService
 from app.services.ClassifierParamService import ClassifierParamService
+from app.services.JobQueueService import JobQueueService
 from app.models.RawWeightModel import RawWeightModel
+from fastapi.concurrency import run_in_threadpool
 
 class GlobalModelController:
-    async def get_weight(model: getGlobalModel):
-        buffer = io.BytesIO()
-        torch.save(model.model.state_dict(), buffer)
-        buffer.seek(0)
-
-        base64_weights = base64.b64encode(buffer.read()).decode("utf-8")
-        return {"weights": base64_weights}
-    
     @staticmethod
     async def getLatestWeight(globaModelService : GlobalModelService):
         return  await globaModelService.getLatestWeight()
 
     #Fungsi for donwload classifier weights and bias
     @staticmethod
-    async def getCurrentWeightForClient(response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
+    async def getCurrentWeightForClient(
+        response : Response,
+        classifierParamService : ClassifierParamService,
+        globalModel : Optional[GlobalModel] = None,
+        auth : HTTPAuthorizationCredentials = None,
+    ):
         verify_jwt_access_token(auth)
         classifierParams = await classifierParamService.getLatestClassifierParam()
+        if not classifierParams and globalModel is not None:
+            await globalModel.saveClassifierParams()
+            classifierParams = await classifierParamService.getLatestClassifierParam()
+
         response.status_code = status.HTTP_200_OK if classifierParams else status.HTTP_400_BAD_REQUEST
         return ResponseBody[ClassifierParamModel](
             status=response.status_code,
             message="Berhasil mendapatkan Classifier parameter " if classifierParams else "Gagal mendapatkan data classifier param",
             data=classifierParams
         )
+
+    @staticmethod
+    async def getAllClassifierWeights(
+        response: Response,
+        classifierParamService: ClassifierParamService,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+        auth: HTTPAuthorizationCredentials = None,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+        params = await classifierParamService.getAllClassifierParam(
+            scenario_id=scenario_id,
+            round_id=round_id,
+        )
+        for item in params:
+            if "_id" in item:
+                item["_id"] = str(item["_id"])
+        response.status_code = status.HTTP_200_OK
+        return ResponseBody(
+            status=200,
+            message="Berhasil mengambil daftar classifier param",
+            data=params,
+        )
+    
+    @staticmethod
+    async def deleteClassifierParamById(id:str, response : Response, classifierParamService : ClassifierParamService,  auth : HTTPAuthorizationCredentials = None):
+        verify_jwt_access_token(auth, True)
+        delete_classifier_param = await classifierParamService.deleteClassifierParamById(id)
+        response.status_code = status.HTTP_200_OK if delete_classifier_param else status.HTTP_400_BAD_REQUEST
+        return ResponseBody(
+            status = response.status_code,
+            message= "Berhasil menghapus classifier param" if delete_classifier_param else "Gagal menghapus classifier param ",
+        )
+
     
     async def get_list_weight(response : Response, globalModelService :  GlobalModelService, auth : HTTPAuthorizationCredentials):
-        verify_jwt_access_token(auth=auth)
+        verify_jwt_access_token(auth=auth, adminonly=True)
         all_weights = await globalModelService.getAllWeights()
-        response.status_code = status.HTTP_200_OK if all_weights else status.HTTP_400_BAD_REQUEST
+        response.status_code = status.HTTP_200_OK if all_weights is not None else status.HTTP_400_BAD_REQUEST
         return ResponseBody[list[RawWeightModel]](
             status=response.status_code,
             message="Berhasil mengambil data weights" if all_weights else "Gagal mendapatkan data bobot",
@@ -59,13 +100,13 @@ class GlobalModelController:
     async def update_param(response :Response, data: WeightUpdateModel, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService : GlobalModelInfoService, userService : UserService, globalModel : GlobalModel, auth : HTTPAuthorizationCredentials = None):
         userId = verify_jwt_access_token(auth)
        
-        status_code, message = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
+        status_code, message, data = await globalModelService.addUpdatedWeightToQueue(userId,  param=data, trainingSessionService=trainingSessionService, globalModelInfoService=globalModelInfoService, userService=userService,  globalModel = globalModel)
         response.status_code = status_code
 
-        return ResponseBody[GlobalModelInfoModel](
+        return ResponseBody[WeightAddResponse](
             status=response.status_code,
             message=message,
-            data=None
+            data=data
         )
     
     @staticmethod
@@ -102,48 +143,132 @@ class GlobalModelController:
        
     
     @staticmethod
-    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel):
-        status_code, message = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
-        response.status_code = status_code
+    async def getJobStatus(response: Response, jobManager: JobQueueService, auth: HTTPAuthorizationCredentials):
+        verify_jwt_access_token(auth, adminonly=True)
+        response.status_code = status.HTTP_200_OK
         return ResponseBody(
-            status=response.status_code,
-            message=message
+            status=200,
+            message="Berhasil mengambil status job.",
+            data=jobManager.get_status(),
+        )
+
+    @staticmethod
+    async def updateGlobalModel(
+        response : Response,
+        globalModelService : GlobalModelService,
+        trainingSessionService : TrainingSessionService,
+        globalModelInfoService :GlobalModelInfoService,
+        globalModel : getGlobalModel,
+        jobManager : JobQueueService,
+        auth : HTTPAuthorizationCredentials,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        async def _run_averaging(update_progress):
+            update_progress(25, "Mengumpulkan bobot client dan melakukan Federated Averaging...")
+            status_code, message = await globalModelService.updateGlobalModel(
+                trainingSessionService,
+                globalModelInfoService,
+                globalModel,
+            )
+            if status_code >= 400:
+                raise RuntimeError(message)
+            update_progress(95, "Menyimpan model global hasil agregasi...")
+
+        started, job_state = await jobManager.start_job(
+            job_type="averaging",
+            initial_message="Memulai proses Federated Averaging...",
+            coro_factory=_run_averaging,
+        )
+        if not started:
+            response.status_code = status.HTTP_409_CONFLICT
+            return ResponseBody(
+                status=409,
+                message=f"Proses {job_state['job_type']} sedang berjalan. Harap tunggu hingga selesai.",
+                data=job_state,
+            )
+
+        response.status_code = status.HTTP_202_ACCEPTED
+        return ResponseBody(
+            status=202,
+            message="Proses averaging dimulai.",
+            data=job_state,
         )
     
     @staticmethod
-    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService):
-        evaluationResult = globalModel.evaluateModel()
-        globalModelnfo = await globalModelInfoService.getModelInfo()
-        await modelEvaluationService.createModelEvaluation(evaluationResult["confusion_matrix"])
-        await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
-            id="",
-            model_name="EfficientNetB0",
-            model_version=str(globalModelnfo["model_version"]),
-            accuracy=str(evaluationResult["accuracy"]),
-            last_updated=str(evaluationResult["timestamp"] )
-        ))
-        response.status_code = status.HTTP_200_OK if evaluationResult else status.HTTP_500_INTERNAL_SERVER_ERROR
+    async def evaluateModel(
+        response : Response,
+        globalModel: GlobalModel,
+        globalModelInfoService : GlobalModelInfoService,
+        modelEvaluationService:ModelEvaluationService,
+        jobManager: JobQueueService,
+        auth : HTTPAuthorizationCredentials,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        async def _run_evaluation(update_progress):
+            update_progress(25, "Menjalankan evaluasi model global pada dataset uji...")
+            evaluationResult = await run_in_threadpool(globalModel.evaluateModel)
+            if not evaluationResult:
+                raise RuntimeError("Gagal melakukan evaluasi model di server.")
+            update_progress(75, "Menyimpan hasil evaluasi dan memperbarui info model...")
+            globalModelnfo = await globalModelInfoService.getModelInfo()
+            await modelEvaluationService.createModelEvaluation(
+                evaluationResult["loss"],
+                evaluationResult["confusion_matrix"],
+                globalModelInfoService=globalModelInfoService,
+            )
+            await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
+                id="",
+                model_name="EfficientNetB0",
+                model_version=str(globalModelnfo["model_version"]),
+                accuracy=str(evaluationResult["accuracy"]),
+                f1_score=str(evaluationResult.get("f1_score", "_")),
+                error_rate=str(evaluationResult.get("error_rate", "-")),
+                last_updated=str(evaluationResult["timestamp"]),
+            ))
+            update_progress(95, "Evaluasi model selesai.")
+
+        started, job_state = await jobManager.start_job(
+            job_type="evaluation",
+            initial_message="Memulai proses evaluasi model...",
+            coro_factory=_run_evaluation,
+        )
+        if not started:
+            response.status_code = status.HTTP_409_CONFLICT
+            return ResponseBody(
+                status=409,
+                message=f"Proses {job_state['job_type']} sedang berjalan. Harap tunggu hingga selesai.",
+                data=job_state,
+            )
+
+        response.status_code = status.HTTP_202_ACCEPTED
         return ResponseBody(
-            status=response.status_code,
-            message="Berhasil melakukan evaluasi model" if evaluationResult else "Gagal melakukan evaluasi model di server."
+            status=202,
+            message="Proses evaluasi model dimulai.",
+            data=job_state,
         )
     
     @staticmethod
     async def saveClassifierParamFromGlobalModel(globalModel : GlobalModel, auth : HTTPAuthorizationCredentials):
-        verify_jwt_access_token(auth)
-        await globalModel.saveClassifierParams()
-        return ResponseBody(
+        verify_jwt_access_token(auth, adminonly=True)
+        save_classifier_param = await globalModel.saveClassifierParams()
+        return ResponseBody[ClassifierUpdateResponse](
             status=200,
-            message="Berhasil menyimpan classifier param dari model global !"
+            message="Berhasil menyimpan classifier param dari model global !",
+            data ={
+                "id" : str(save_classifier_param.inserted_id)
+            }
+
         )
     
     @staticmethod
     async def getBackboneModelDownloadURL(response : Response, globalModel : GlobalModel, modelType : str = "global", auth : HTTPAuthorizationCredentials = None):
         verify_jwt_access_token(auth)  
-        
+        key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
+
         if globalModel.s3_service:
             try:
-                key_name = "models/backbone.ptl" if modelType == "global" else "models/backbone.ptl" # Sesuaikan logic path Anda
                 
                 presigned_url = globalModel.s3_service.s3_client.generate_presigned_url(
                     ClientMethod='get_object',
@@ -176,4 +301,19 @@ class GlobalModelController:
             path=file_path, 
             filename="model_terbaru.ptl", 
             media_type="application/octet-stream"
+        )
+    
+
+    #Fungsi untuk delete global model weight based on id
+    async def deleteGlobalModelWeight(id : str, response : Response, globalModelService : GlobalModelService, auth : HTTPAuthorizationCredentials ):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        deleted_global_weight : ServiceResult[GlobalModelWeightDeletionResponse]= await globalModelService.deleteGlobalModelWeightById(id)
+
+        response.status_code = deleted_global_weight.status
+    
+        return ResponseBody[GlobalModelWeightDeletionResponse](
+            status=response.status_code,
+            message=deleted_global_weight.message,
+            data = deleted_global_weight.data
         )

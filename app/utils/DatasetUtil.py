@@ -17,9 +17,9 @@ def dataset_loader(data_dir, batch_size=32, img_size = 224,  shuffle=True, num_w
             transforms.Normalize(mean=mean, std=std)
         ]),
         "test" : transforms.Compose([
-            transforms.Resize((img_size, img_size)),
-            transforms.CenterCrop((img_size, img_size)),
-            transforms.ToTensor(),
+            transforms.Resize(img_size),
+            transforms.CenterCrop(img_size),
+            transforms.ToTensor(),  
             transforms.Normalize(mean=mean, std=std)
         ])
     }

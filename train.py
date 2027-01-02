@@ -44,6 +44,10 @@ def dataset_loader(data_dir, batch_size=32, img_size=224, num_workers=2):
         for x in splits
     }
 
+    for samp in datasets.ImageFolder(os.path.join(data_dir, "test")).samples:
+        name = samp[0][-18:].find("/")
+        print(samp[0][-17+name:])
+
     dataloaders = {
         x: DataLoader(
             image_datasets[x], 
@@ -67,10 +71,13 @@ def dataset_loader(data_dir, batch_size=32, img_size=224, num_workers=2):
 # ==========================================
 # 2. FUNGSI TRAINING & VALIDATION
 # ==========================================
+import time
+import copy
+import torch
+
 def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device, num_epochs=10):
     since = time.time()
     
-    # Menyimpan bobot model terbaik berdasarkan akurasi validasi
     best_model_wts = copy.deepcopy(model.state_dict())
     best_acc = 0.0
 
@@ -78,45 +85,43 @@ def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device,
         print(f'Epoch {epoch+1}/{num_epochs}')
         print('-' * 10)
 
-        # Setiap epoch memiliki fase training dan validation
         for phase in ['train', 'val']:
             if phase == 'train':
-                model.train()  # Set ke mode training
+                # MODIFIKASI: 
+                # Set seluruh model ke mode evaluasi untuk mengunci statistik Batch Normalization di backbone
+                model.eval()  
+                # Set HANYA classifier ke mode training (agar Dropout di classifier tetap jalan)
+                model.classifier.train() 
             else:
-                model.eval()   # Set ke mode evaluasi
+                model.eval()
 
             running_loss = 0.0
             running_corrects = 0
 
-            # Iterasi data
             for inputs, labels in dataloaders[phase]:
                 inputs = inputs.to(device)
                 labels = labels.to(device)
 
-                # Reset gradien
                 optimizer.zero_grad()
 
-                # Forward pass
                 with torch.set_grad_enabled(phase == 'train'):
                     outputs = model(inputs)
                     _, preds = torch.max(outputs, 1)
                     loss = criterion(outputs, labels)
 
-                    # Backward pass & optimasi HANYA pada fase training
+                    # Backward pass & optimasi hanya pada parameter yang masuk ke optimizer (classifier)
                     if phase == 'train':
                         loss.backward()
                         optimizer.step()
 
-                # Statistik
                 running_loss += loss.item() * inputs.size(0)
                 running_corrects += torch.sum(preds == labels.data)
 
             epoch_loss = running_loss / dataset_sizes[phase]
-# KODE YANG BENAR:
             epoch_acc = running_corrects.float() / dataset_sizes[phase]     
+            
             print(f'{phase.capitalize()} Loss: {epoch_loss:.4f} Acc: {epoch_acc:.4f}')
 
-            # Simpan model terbaik jika performa di validasi meningkat
             if phase == 'val' and epoch_acc > best_acc:
                 best_acc = epoch_acc
                 best_model_wts = copy.deepcopy(model.state_dict())
@@ -127,7 +132,6 @@ def train_model(model, dataloaders, dataset_sizes, criterion, optimizer, device,
     print(f'✅ Training complete in {time_elapsed // 60:.0f}m {time_elapsed % 60:.0f}s')
     print(f'🏆 Best Validation Accuracy: {best_acc:4f}')
 
-    # Load bobot model terbaik untuk dikembalikan
     model.load_state_dict(best_model_wts)
     return model
 
@@ -148,11 +152,14 @@ def evaluate_model(model, test_dataloader, class_names, device):
             
             outputs = model(inputs)
             _, preds = torch.max(outputs, 1)
+
             
             all_preds.extend(preds.cpu().numpy())
             all_targets.extend(labels.cpu().numpy())
             
     print("\n=== CLASSIFICATION REPORT ===")
+    # for pred in all_targets:
+    #     print(pred)
     print(classification_report(all_targets, all_preds, target_names=class_names))
 
 # ==========================================
@@ -171,7 +178,8 @@ if __name__ == '__main__':
     # 2. Inisialisasi Model (Contoh: Menggunakan EfficientNet-B0)
     print("Membangun model EfficientNet-B0...")
     # Menggunakan weights=models.EfficientNet_B0_Weights.DEFAULT menggantikan pretrained=True yang sudah deprecated
-    model = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.DEFAULT)
+    model = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.IMAGENET1K_V1)
+    #model = torch.load("best.pth", weights_only=False)
     
     # Modifikasi layer klasifikasi terakhir (Classifier Head) agar sesuai dengan jumlah kelas dataset kita
     num_ftrs = model.classifier[1].in_features
@@ -181,7 +189,7 @@ if __name__ == '__main__':
 
     # 3. Setup Loss Function dan Optimizer
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.001)
+    optimizer = optim.Adam(model.parameters(), lr=0.00001)
 
     # 4. Mulai Proses Training & Validation
     EPOCHS = 1
@@ -194,7 +202,7 @@ if __name__ == '__main__':
     # Praktik terbaik di PyTorch adalah menyimpan state_dict() daripada seluruh object model
     save_path = "best_model_state.pth"
     torch.save(model, save_path)
-    print(f"\n💾 Model berhasil disimpan di: {save_path}")
+    # print(f"\n💾 Model berhasil disimpan di: {save_path}")
     
     # (Opsional) Jika ingin menyimpan keseluruhan object model seperti cara Anda sebelumnya:
     # torch.save(model, "full_model.pth")

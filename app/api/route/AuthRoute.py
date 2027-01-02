@@ -10,7 +10,7 @@ from fastapi import Response
 auth = HTTPBearer(auto_error=False)
 
 def AuthRoute(router):
-    @router.post("/api/login")
+    @router.post("/api/auth/login")
     async def login(data: LoginRequestModel, response : Response,  service: UserService = Depends(getUserService), sessionService: SessionService = Depends(getSessionService)):
         return await UserController.login(data, service, sessionService, response)
     

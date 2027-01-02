@@ -1,18 +1,26 @@
-# Gunakan image Python resmi dari AWS Lambda
-FROM public.ecr.aws/lambda/python:3.13
+# Gunakan image Python resmi yang ringan
+FROM python:3.11-slim
 
-# Salin file requirements
+# Set direktori kerja di dalam container
+WORKDIR /app
+
+# Set environment variables agar Python tidak membuat file .pyc 
+# dan output log langsung muncul di terminal
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+
+# Install dependensi sistem jika diperlukan
+RUN apt-get update && apt-get install -y --no-install-recommends gcc && rm -rf /var/lib/apt/lists/*
+
+# Salin requirements dan install
 COPY requirements.txt .
-
-# Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Salin semua folder app ke direktori kerja Lambda (${LAMBDA_TASK_ROOT})
-COPY ./app ${LAMBDA_TASK_ROOT}/app
+# Salin seluruh isi project (termasuk .env jika ada)
+COPY . .
 
-# Jika kamu butuh file .env (opsional, disarankan via AWS Lambda Env Vars)
-# COPY .env ${LAMBDA_TASK_ROOT}
+# Expose port yang digunakan FastAPI (default uvicorn: 8000)
+EXPOSE 8000
 
-# Set perintah utama ke handler Mangum
-# Format: [nama_file].[nama_variable_handler]
-CMD [ "app.main.handler" ]
+# Perintah untuk menjalankan FastAPI secara lokal
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

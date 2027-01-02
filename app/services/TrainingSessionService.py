@@ -1,12 +1,14 @@
-from typing import List
+from typing import List, Optional
 
 from bson import ObjectId
 import datetime
+from app.models.domain.ServiceResult import ServiceResult
 from app.repositories.TrainingRepository import TrainingRepository
 from app.models.domain.TrainingSessionModel import TrainingSessionModel
 from app.models.domain.TrainingLabelCount import TrainingLabelCount
 from app.models.domain.TotalTrainingCountModel import TotalTrainingCountModel
 from app.utils.DataUtil import mongo_to_dict
+from app.utils.ScenarioContextUtil import get_active_scenario_context
 
 class TrainingSessionService:
     def __init__(self, training_repository: TrainingRepository):
@@ -85,28 +87,39 @@ class TrainingSessionService:
         else :
             final_stats = {"total_data_training": 0, "total_user_assigned": 0}
 
-        print(final_stats)
         # Output: {'total_data_training': 150, 'total_user_assigned': 5}    
         return final_stats
         
 
     async def createTrainingSession(self, sessionData: TrainingSessionModel):
+        if isinstance(sessionData, dict):
+            scenario_id, round_id, round_number = get_active_scenario_context(
+                self.training_repository.database.database
+            )
+            sessionData.setdefault("scenario_id", scenario_id)
+            sessionData.setdefault("round_id", round_id)
+            sessionData.setdefault("round_number", round_number)
         return  self.training_repository.create(sessionData)
     
-    async def getTotalCountOfTrainingSessionBasedOnStatus(self) -> TotalTrainingCountModel:
-        totalTrainingCount = self.training_repository.agregate([
-            {
-                "$group": {
-                    "_id": None,
-                    "total_pending": {
-                        "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
-                    },
-                    "total_trained": {
-                        "$sum": {"$cond": [{"$eq": ["$status", "trained"]}, 1, 0]}
-                    }
+    async def getTotalCountOfTrainingSessionBasedOnStatus(self, scenario_id: Optional[str] = None) -> TotalTrainingCountModel:
+        pipeline = []
+        if scenario_id:
+            pipeline.append({"$match": {"scenario_id": scenario_id}})
+        pipeline.append({
+            "$group": {
+                "_id": None,
+                "total_pending": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
+                },
+                "total_trained": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "trained"]}, 1, 0]}
                 }
             }
-        ]).to_list()
+        })
+        totalTrainingCount = self.training_repository.agregate(pipeline).to_list()
+
+        if not totalTrainingCount:
+            return TotalTrainingCountModel(total_pending=0, total_trained=0)
 
         return TotalTrainingCountModel(
             total_pending=totalTrainingCount[0]["total_pending"],
@@ -129,19 +142,26 @@ class TrainingSessionService:
         self.training_repository.update_many(session_id, {"status": new_status})
     
     async def checkIfSessionPendingForUser(self, user_id: str) -> bool:
-        print("Checking pending session for user_id:", user_id)
         trainingSessionCursor = self.training_repository.fetchByQueryandField({"status": "pending", "user_id": user_id}, {"weight_id": 1, "is_assigned" : 1})
         trainingSessionList = trainingSessionCursor.to_list(length=None)
         has_pending = len(trainingSessionList) > 0
         return has_pending
     
-    async def getTrainingSessionForUser(self, user_id: str, user_role : str, status : str) -> List[TrainingSessionModel]:
-        query = {}
+    async def getTrainingSessionForUser(
+        self,
+        user_id: str,
+        user_role : str,
+        status : str,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+    ) -> List[TrainingSessionModel]:
+        query = {}  
         if status and status != "" : query["status"] = status
         if user_id and user_id != "" and  user_role != "admin" : query["user_id"] = user_id
+        if scenario_id: query["scenario_id"] = scenario_id
+        if round_id: query["round_id"] = round_id
         trainingSessionCursor = self.training_repository.fetchByQuery(query=query)
         trainingSessionList = trainingSessionCursor.to_list() if trainingSessionCursor is not None  else [] 
-        print(trainingSessionList)
         return [ 
             TrainingSessionModel(
                 user_id=session["user_id"],
@@ -150,12 +170,28 @@ class TrainingSessionService:
                 label_count = session["label_count"],
                 weight_id=str(session["weight_id"]),
                 status=session["status"],
-                last_loss=session["last_loss"],
-                loss=session["loss"],
+                init_loss=session["init_loss"],
+                training_loss=session["training_loss"],
+                final_loss=session["final_loss"],
                 training_time=session["training_time"],
                 memory_usage=session["memory_usage"],
                 energy_usage=session["energy_usage"],
-                created_at=str(session["created_at"])
+                model_version=session["model_version"],
+                init_accuracy=session["init_accuracy"],
+                final_accuracy=session["final_accuracy"],
+                local_accuracy=session["local_accuracy"],
+                created_at=session["created_at"],
+                scenario_id=session.get("scenario_id"),
+                round_id=session.get("round_id"),
+                round_number=session.get("round_number"),
+                pure_training_time=session.get("pure_training_time"),
+                native_memory_usage=session.get("native_memory_usage"),
+                cpu_usage=session.get("cpu_usage"),
+                battery_voltage_mv=session.get("battery_voltage_mv"),
+                upload_bytes=session.get("upload_bytes"),
+                download_bytes=session.get("download_bytes"),
+                download_latency_ms=session.get("download_latency_ms"),
+                dataset_seed=session.get("dataset_seed"),
             ) for session in
             mongo_to_dict(trainingSessionList) ]
     
@@ -196,14 +232,19 @@ class TrainingSessionService:
                     "weight_id" : 1,
                     "num_data" : 1,
                     "label_count" : 1,
-                    "last_loss" : 1,
-                    "loss" : 1,
+                    "init_loss" : 1,
+                    "training_loss" : 1,
+                    "final_loss" : 1,
                     "training_time" : 1,
                     "memory_usage" : 1,
                     "energy_usage" : 1,
                     "status" : 1,
                     "user_id" : 1,
                     "session_id" : 1,
+                    "init_accuracy" : 1,
+                    "final_accuracy" : 1,
+                    "local_accuracy" : 1,
+                    "model_version" : 1,
                     "created_at" : 1
                 },
             },
@@ -211,25 +252,38 @@ class TrainingSessionService:
             
         ]
         trainingProgress = self.training_repository.agregate(pipeline).to_list()
-        print(trainingProgress)
         trainingProgress = [
             {   
                 **data,
                 "session_id" : str(data["_id"]),
                 "_id" : "",
-                "created_at" : data["created_at"].strftime("%d-%m-%Y %H:%M:%S")
+                "created_at" : data["created_at"]
             }
             for data in trainingProgress
         ]
         return trainingProgress
     
-    async def getDistributedLabelFromTraining(self) -> TrainingLabelCount:
-        distributedLabelCount = self.training_repository.fetchByQueryandField( { "status" : "trained"}, { "label_count" : 1}).to_list()
-        matrix = [ data["label_count"] for data in distributedLabelCount]
+    async def getDistributedLabelFromTraining(self, scenario_id: Optional[str] = None) -> TrainingLabelCount:
+        query = {"status": "trained"}
+        if scenario_id:
+            query["scenario_id"] = scenario_id
+        distributedLabelCount = self.training_repository.fetchByQueryandField(query, {"label_count": 1}).to_list()
+        matrix = [data["label_count"] for data in distributedLabelCount if data.get("label_count")]
 
-        distributedLabel = [sum(labelList) for labelList in zip(*matrix)]
-        print(distributedLabel)
+        distributedLabel = [sum(labelList) for labelList in zip(*matrix)] if matrix else [0, 0, 0, 0, 0, 0]
 
         return TrainingLabelCount(
             label_count=distributedLabel
+        )
+    
+
+    #Fungsi buat validasi dan hanpu training session data based on id
+    async def deleteTrainingDataById(self, id:str) -> ServiceResult:
+        if id is None or not ObjectId.is_valid(id) : return ServiceResult(400, "Invalid id")
+
+        deletedTrainingData = self.training_repository.delete({"_id" : ObjectId(id)})
+
+        return ServiceResult[None](
+            status=200 if deletedTrainingData else 500,
+            message="Berhasil menghapus data training" if deletedTrainingData and deletedTrainingData.deleted_count > 0 else "Training data tidak ditemukan !"
         )

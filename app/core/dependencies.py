@@ -16,6 +16,9 @@ from app.services.DatasetService import DatasetService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.S3_service import S3Service
 from app.services.ClassifierParamService import ClassifierParamService
+from app.repositories.ScenarioRepository import ScenarioRepository
+from app.services.ScenarioService import ScenarioService
+from app.services.JobQueueService import JobQueueService
 
 def getMongoDBService(request: Request) -> MongoDBService:
     return request.app.state.mongo_service
@@ -67,3 +70,11 @@ def getModelEvaluationService(request: Request)->ModelEvaluationService:
 
 def getClassifierParamService(request:Request):
     return request.app.state.classifier_param_service
+
+def getScenarioService(request: Request) -> ScenarioService:
+    mongo_service = getMongoDBService(request)
+    scenario_repository = ScenarioRepository(mongoDBService=mongo_service)
+    return ScenarioService(scenario_repository=scenario_repository)
+
+def getJobManager(request: Request) -> JobQueueService:
+    return request.app.state.job_manager

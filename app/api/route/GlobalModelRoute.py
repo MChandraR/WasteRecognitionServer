@@ -1,3 +1,7 @@
+from typing import Optional
+import io
+
+from PIL import Image
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.controller.GlobalModelController import GlobalModelController
 from app.repositories import TrainingRepository
@@ -7,10 +11,12 @@ from app.core.dependencies import getGlobalModelService, getTrainingSessionServi
 from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.core.dependencies import getGlobalModelInfoService
 from app.core.dependencies import getGlobalModel
-from app.core.dependencies import getClassifierParamService, getUserService
+from app.core.dependencies import getClassifierParamService, getUserService, getJobManager
+from app.services.JobQueueService import JobQueueService
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
-from fastapi import Depends, Response
+from fastapi import Depends, File, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from app.core.dependencies import getModelEvaluationService
 from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
@@ -31,25 +37,74 @@ def GlobalModelRoute(router):
 
     #Route for global model weight (classifier) download
     @router.get("/api/model/classifier/weight")    
-    async def get_current_weight( response : Response, classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.getCurrentWeightForClient(response=response, classifierParamService = classifierParamSerivce, auth=auth)
+    async def get_current_weight(
+        response : Response,
+        classifierParamSerivce = Depends(getClassifierParamService),
+        globalModel : GlobalModel = Depends(getGlobalModel),
+        auth : HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getCurrentWeightForClient(
+            response=response,
+            classifierParamService=classifierParamSerivce,
+            globalModel=globalModel,
+            auth=auth,
+        )
 
-    @router.post("/api/model/weight")
+    @router.get("/api/model/classifier/weights")
+    async def get_all_classifier_weights(
+        response: Response,
+        scenario_id: Optional[str] = None,
+        round_id: Optional[str] = None,
+        classifierParamSerivce = Depends(getClassifierParamService),
+        auth: HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getAllClassifierWeights(
+            response=response,
+            classifierParamService=classifierParamSerivce,
+            scenario_id=scenario_id,
+            round_id=round_id,
+            auth=auth,
+        )
+    
+    @router.delete("/api/model/classifier/weight/{id}")    
+    async def delete_classifier_param( id:str, response : Response, classifierParamSerivce = Depends(getClassifierParamService), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.deleteClassifierParamById(id=id, response=response, classifierParamService = classifierParamSerivce, auth=auth)
+
+    @router.post("/api/model/weights")
     async def update_param(response : Response, data : WeightUpdateModel, globalModelService : GlobalModelService = Depends(getGlobalModelService), trainingService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService) , userService : UserService = Depends(getUserService), globalModel : GlobalModel = Depends(getGlobalModel), auth : HTTPAuthorizationCredentials = Depends(security) ):
         return await GlobalModelController.update_param( response,  data, globalModelService= globalModelService, trainingSessionService=trainingService, globalModelInfoService=globalModelInfoService, globalModel=globalModel, userService=userService, auth=auth)
 
     @router.get("/api/model/weights")
     async def get_weights(response : Response , globalModelService = Depends(getGlobalModelService), auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelController.get_list_weight(response=response, globalModelService=globalModelService, auth=auth)
+    
+    @router.delete("/api/model/weights/{id}")
+    async def delete_weight(id:str, response : Response , globalModelService = Depends(getGlobalModelService), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.deleteGlobalModelWeight(id=id, response=response, globalModelService=globalModelService, auth=auth)
+
+    @router.get("/api/jobs/status")
+    async def get_job_status(
+        response: Response,
+        jobManager: JobQueueService = Depends(getJobManager),
+        auth: HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getJobStatus(response=response, jobManager=jobManager, auth=auth)
 
     @router.get("/api/model/update")
-    async def update_global_model(response : Response, globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel) ):
-        return await GlobalModelController.updateGlobalModel(response=response,globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModelInfoService= globalModelInfoService, globalModel= globalModel)
+    async def update_global_model(response : Response, globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel), jobManager : JobQueueService = Depends(getJobManager), auth:HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.updateGlobalModel(response=response,globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModelInfoService= globalModelInfoService, globalModel= globalModel, jobManager=jobManager, auth =auth)
     
     @router.get("/api/model/info")
     async def get_model_info(response : Response, globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelInfoController.getModelInfo(response=response,auth=auth,globalModelInfoService=globalModelInfoService)
     
     @router.get("/api/model/evaluate")
-    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService)):
-        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService)
+    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService), jobManager: JobQueueService = Depends(getJobManager), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService, jobManager=jobManager, auth=auth)
+    
+
+    @router.get("/api/model/predict")
+    async def predict(response : Response, fileUpload : UploadFile = File,  globalModel : GlobalModel = Depends(getGlobalModel)):
+        contents = await fileUpload.read()
+        img = Image.open(io.BytesIO(contents)).convert("RGB")
+        return await run_in_threadpool(globalModel.predict, img)

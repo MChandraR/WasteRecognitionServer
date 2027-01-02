@@ -10,8 +10,26 @@ auth = HTTPBearer(auto_error=False)
 
 def TrainingRoute(router):
     @router.get("/api/training")
-    async def index(response : Response, status  : Optional[str] = "", trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):
-        return await TrainingSessionController.index(response=response, status=status, trainingService=trainingService, auth=auth)
+    async def index(
+        response : Response,
+        status : Optional[str] = "",
+        scenario_id : Optional[str] = None,
+        round_id : Optional[str] = None,
+        trainingService: TrainingSessionService = Depends(getTrainingSessionService),
+        auth: HTTPAuthorizationCredentials = Depends(auth),
+    ):
+        return await TrainingSessionController.index(
+            response=response,
+            status=status,
+            trainingService=trainingService,
+            auth=auth,
+            scenario_id=scenario_id,
+            round_id=round_id,
+        )
+    
+    @router.delete("/api/training/{id}")
+    async def index(id : str, response : Response, trainingService: TrainingSessionService = Depends(getTrainingSessionService), auth: HTTPAuthorizationCredentials = Depends(auth)):
+        return await TrainingSessionController.deleteTrainingData(id=id, response=response, trainignSessionService=trainingService, auth=auth)
 
     @router.get("/api/training/status")
     async def isTrainingSessionOpen(query: str = None, auth: HTTPAuthorizationCredentials = Depends(auth), trainingService :TrainingSessionService= Depends(getTrainingSessionService), userService : UserService = Depends(getUserService)):
@@ -22,12 +40,12 @@ def TrainingRoute(router):
         return await TrainingSessionController.getTrainingProgress(response=response,auth=auth,trainingSessionService=trainingService)
     
     @router.get("/api/training/label")
-    async def getDistributedTrainingLabel(response:Response, auth : HTTPAuthorizationCredentials = Depends(auth), trainingService : TrainingSessionService = Depends(getTrainingSessionService)):
-        return await TrainingSessionController.getDistributedTrainingLabel(response=response, auth=auth, trainingSessionService=trainingService)
+    async def getDistributedTrainingLabel(response:Response, scenario_id: Optional[str] = None, auth : HTTPAuthorizationCredentials = Depends(auth), trainingService : TrainingSessionService = Depends(getTrainingSessionService)):
+        return await TrainingSessionController.getDistributedTrainingLabel(response=response, auth=auth, trainingSessionService=trainingService, scenario_id=scenario_id)
     
     @router.get("/api/training/count")
-    async def getTotalCountOfTraining(response : Response, auth : HTTPAuthorizationCredentials = Depends(auth), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService)):
-        return await TrainingSessionController.getTotalCountOfTrainingSession(response=response, auth=auth, trainingSessionService=trainingSessionService)
+    async def getTotalCountOfTraining(response : Response, scenario_id: Optional[str] = None, auth : HTTPAuthorizationCredentials = Depends(auth), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService)):
+        return await TrainingSessionController.getTotalCountOfTrainingSession(response=response, auth=auth, trainingSessionService=trainingSessionService, scenario_id=scenario_id)
 
     @router.get("/api/training/ready")
     async def getUserCountForAveraing(response : Response , auth : HTTPAuthorizationCredentials = Depends(auth), trainingSesssionService : TrainingSessionService = Depends(getTrainingSessionService)):
