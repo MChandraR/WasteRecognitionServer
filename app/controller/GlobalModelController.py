@@ -22,6 +22,7 @@ from app.services.TrainingSessionService import TrainingSessionService
 from app.services.ModelEvaluationService import ModelEvaluationService
 from app.services.UserService import UserService
 from app.services.ClassifierParamService import ClassifierParamService
+from app.services.JobQueueService import JobQueueService
 from app.models.RawWeightModel import RawWeightModel
 from fastapi.concurrency import run_in_threadpool
 
@@ -142,34 +143,110 @@ class GlobalModelController:
        
     
     @staticmethod
-    async def updateGlobalModel(response : Response, globalModelService : GlobalModelService, trainingSessionService : TrainingSessionService, globalModelInfoService :GlobalModelInfoService,  globalModel : getGlobalModel, auth : HTTPAuthorizationCredentials):
+    async def getJobStatus(response: Response, jobManager: JobQueueService, auth: HTTPAuthorizationCredentials):
         verify_jwt_access_token(auth, adminonly=True)
-        status_code, message = await globalModelService.updateGlobalModel(trainingSessionService,globalModelInfoService, globalModel)
-        response.status_code = status_code
+        response.status_code = status.HTTP_200_OK
         return ResponseBody(
-            status=response.status_code,
-            message=message
+            status=200,
+            message="Berhasil mengambil status job.",
+            data=jobManager.get_status(),
+        )
+
+    @staticmethod
+    async def updateGlobalModel(
+        response : Response,
+        globalModelService : GlobalModelService,
+        trainingSessionService : TrainingSessionService,
+        globalModelInfoService :GlobalModelInfoService,
+        globalModel : getGlobalModel,
+        jobManager : JobQueueService,
+        auth : HTTPAuthorizationCredentials,
+    ):
+        verify_jwt_access_token(auth, adminonly=True)
+
+        async def _run_averaging(update_progress):
+            update_progress(25, "Mengumpulkan bobot client dan melakukan Federated Averaging...")
+            status_code, message = await globalModelService.updateGlobalModel(
+                trainingSessionService,
+                globalModelInfoService,
+                globalModel,
+            )
+            if status_code >= 400:
+                raise RuntimeError(message)
+            update_progress(95, "Menyimpan model global hasil agregasi...")
+
+        started, job_state = await jobManager.start_job(
+            job_type="averaging",
+            initial_message="Memulai proses Federated Averaging...",
+            coro_factory=_run_averaging,
+        )
+        if not started:
+            response.status_code = status.HTTP_409_CONFLICT
+            return ResponseBody(
+                status=409,
+                message=f"Proses {job_state['job_type']} sedang berjalan. Harap tunggu hingga selesai.",
+                data=job_state,
+            )
+
+        response.status_code = status.HTTP_202_ACCEPTED
+        return ResponseBody(
+            status=202,
+            message="Proses averaging dimulai.",
+            data=job_state,
         )
     
     @staticmethod
-    async def evaluateModel(response : Response, globalModel: GlobalModel, globalModelInfoService : GlobalModelInfoService, modelEvaluationService:ModelEvaluationService, auth : HTTPAuthorizationCredentials):
+    async def evaluateModel(
+        response : Response,
+        globalModel: GlobalModel,
+        globalModelInfoService : GlobalModelInfoService,
+        modelEvaluationService:ModelEvaluationService,
+        jobManager: JobQueueService,
+        auth : HTTPAuthorizationCredentials,
+    ):
         verify_jwt_access_token(auth, adminonly=True)
-        evaluationResult = await run_in_threadpool(globalModel.evaluateModel)
-        globalModelnfo = await globalModelInfoService.getModelInfo()
-        await modelEvaluationService.createModelEvaluation(evaluationResult["loss"], evaluationResult["confusion_matrix"], globalModelInfoService=globalModelInfoService)
-        await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
-            id="",
-            model_name="EfficientNetB0",
-            model_version=str(globalModelnfo["model_version"]),
-            accuracy=str(evaluationResult["accuracy"]),
-            f1_score=str(evaluationResult.get("f1_score", "_")),
-            error_rate=str(evaluationResult.get("error_rate", "-")),
-            last_updated=str(evaluationResult["timestamp"] )
-        ))
-        response.status_code = status.HTTP_200_OK if evaluationResult else status.HTTP_500_INTERNAL_SERVER_ERROR
+
+        async def _run_evaluation(update_progress):
+            update_progress(25, "Menjalankan evaluasi model global pada dataset uji...")
+            evaluationResult = await run_in_threadpool(globalModel.evaluateModel)
+            if not evaluationResult:
+                raise RuntimeError("Gagal melakukan evaluasi model di server.")
+            update_progress(75, "Menyimpan hasil evaluasi dan memperbarui info model...")
+            globalModelnfo = await globalModelInfoService.getModelInfo()
+            await modelEvaluationService.createModelEvaluation(
+                evaluationResult["loss"],
+                evaluationResult["confusion_matrix"],
+                globalModelInfoService=globalModelInfoService,
+            )
+            await globalModelInfoService.updateModelInfo(GlobalModelInfoModel(
+                id="",
+                model_name="EfficientNetB0",
+                model_version=str(globalModelnfo["model_version"]),
+                accuracy=str(evaluationResult["accuracy"]),
+                f1_score=str(evaluationResult.get("f1_score", "_")),
+                error_rate=str(evaluationResult.get("error_rate", "-")),
+                last_updated=str(evaluationResult["timestamp"]),
+            ))
+            update_progress(95, "Evaluasi model selesai.")
+
+        started, job_state = await jobManager.start_job(
+            job_type="evaluation",
+            initial_message="Memulai proses evaluasi model...",
+            coro_factory=_run_evaluation,
+        )
+        if not started:
+            response.status_code = status.HTTP_409_CONFLICT
+            return ResponseBody(
+                status=409,
+                message=f"Proses {job_state['job_type']} sedang berjalan. Harap tunggu hingga selesai.",
+                data=job_state,
+            )
+
+        response.status_code = status.HTTP_202_ACCEPTED
         return ResponseBody(
-            status=response.status_code,
-            message="Berhasil melakukan evaluasi model" if evaluationResult else "Gagal melakukan evaluasi model di server."
+            status=202,
+            message="Proses evaluasi model dimulai.",
+            data=job_state,
         )
     
     @staticmethod

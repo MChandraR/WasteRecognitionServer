@@ -23,6 +23,7 @@ try:
     from app.services.S3_service import S3Service
     from app.services.ClassifierParamService import ClassifierParamService
     from app.repositories.ClassifierParamRepository import ClassifierParamRepository
+    from app.services.JobQueueService import JobQueueService
     print("-> Custom app modules imported successfully.")
 except Exception as e:
     print(f"!!! [CRITICAL ERROR] Failed during imports: {e}")
@@ -73,6 +74,7 @@ try:
             app.state.mongo_service = mongo_service 
             app.state.global_model = global_model
             app.state.classifier_param_service = classifierParamService
+            app.state.job_manager = JobQueueService()
             
             print(">>> [LIFESPAN] SUCCESS: MongoDB Connected & All states saved!")
         except Exception as e:

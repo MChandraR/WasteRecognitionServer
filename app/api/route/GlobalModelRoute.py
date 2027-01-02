@@ -11,7 +11,8 @@ from app.core.dependencies import getGlobalModelService, getTrainingSessionServi
 from app.controller.GlobalModelInfoController import GlobalModelInfoController
 from app.core.dependencies import getGlobalModelInfoService
 from app.core.dependencies import getGlobalModel
-from app.core.dependencies import getClassifierParamService, getUserService
+from app.core.dependencies import getClassifierParamService, getUserService, getJobManager
+from app.services.JobQueueService import JobQueueService
 from app.models.GlobalModel import GlobalModel
 from app.models.WeightUpdateModel import WeightUpdateModel
 from fastapi import Depends, File, Response, UploadFile
@@ -81,17 +82,25 @@ def GlobalModelRoute(router):
     async def delete_weight(id:str, response : Response , globalModelService = Depends(getGlobalModelService), auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelController.deleteGlobalModelWeight(id=id, response=response, globalModelService=globalModelService, auth=auth)
 
+    @router.get("/api/jobs/status")
+    async def get_job_status(
+        response: Response,
+        jobManager: JobQueueService = Depends(getJobManager),
+        auth: HTTPAuthorizationCredentials = Depends(security),
+    ):
+        return await GlobalModelController.getJobStatus(response=response, jobManager=jobManager, auth=auth)
+
     @router.get("/api/model/update")
-    async def update_global_model(response : Response, globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel) , auth:HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.updateGlobalModel(response=response,globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModelInfoService= globalModelInfoService, globalModel= globalModel, auth =auth)
+    async def update_global_model(response : Response, globalModelService : GlobalModelService = Depends( getGlobalModelService ), trainingSessionService : TrainingSessionService = Depends(getTrainingSessionService), globalModelInfoService : GlobalModelInfoService = Depends(getGlobalModelInfoService), globalModel : GlobalModel = Depends(getGlobalModel), jobManager : JobQueueService = Depends(getJobManager), auth:HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.updateGlobalModel(response=response,globalModelService= globalModelService, trainingSessionService=trainingSessionService, globalModelInfoService= globalModelInfoService, globalModel= globalModel, jobManager=jobManager, auth =auth)
     
     @router.get("/api/model/info")
     async def get_model_info(response : Response, globalModelInfoService = Depends(getGlobalModelInfoService),auth : HTTPAuthorizationCredentials = Depends(security)):
         return await GlobalModelInfoController.getModelInfo(response=response,auth=auth,globalModelInfoService=globalModelInfoService)
     
     @router.get("/api/model/evaluate")
-    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService), auth : HTTPAuthorizationCredentials = Depends(security)):
-        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService, auth=auth)
+    async def evaluate_model(response : Response, globalModel : GlobalModel = Depends(getGlobalModel), globalModelInfoService = Depends(getGlobalModelInfoService), modelEvaluationService:ModelEvaluationService = Depends(getModelEvaluationService), jobManager: JobQueueService = Depends(getJobManager), auth : HTTPAuthorizationCredentials = Depends(security)):
+        return await GlobalModelController.evaluateModel(response=response, globalModel=globalModel, globalModelInfoService=globalModelInfoService, modelEvaluationService=modelEvaluationService, jobManager=jobManager, auth=auth)
     
 
     @router.get("/api/model/predict")
