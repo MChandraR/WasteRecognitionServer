@@ -69,9 +69,10 @@ class ScenarioService:
         # 1. Tandai skenario & ronde aktif sebelumnya sebagai completed (data tidak dihapus)
         self.repository.completeActiveScenarios(now)
 
-        # 2. Pindahkan isi models/ ke archived/{nama_skenario}/ lalu reset dari default/
+        # 2. Pindahkan isi models/ dan datasets/ ke archived/{nama_skenario}/ lalu reset models/ dari default/
         s3_service = app_state.s3_service
-        await asyncio.to_thread(s3_service.move_directory, "models/", f"archived/{archive_folder}/")
+        await asyncio.to_thread(s3_service.move_directory, "models/", f"archived/{archive_folder}/models/")
+        await asyncio.to_thread(s3_service.move_directory, "datasets/", f"archived/{archive_folder}/datasets/")
         reset_ok = await asyncio.to_thread(s3_service.reset_models_from_default)
         if not reset_ok:
             raise RuntimeError("Gagal menyalin file model dari folder default/ di S3.")
